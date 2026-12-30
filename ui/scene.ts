@@ -127,11 +127,17 @@ export class Scene {
     this.last = t; this.pace(gap); if (this.ease > 1) this.r.shadowMap.needsUpdate = this.turn % 12 < 2; this.advance(Math.min(.05, gap / 1000), t / 1000)
   }
   /** 0 is everything. Each step down costs some sharpness, and is taken when twelve pictures in a row came too slowly. */
-  ease = 0; private turn = 0; private slow = 0; private late = 0
+  ease = 0; private turn = 0; private slow = 0; private late = 0; private quick = 0; private ups = 0
   private pace(gap: number) {
-    if (this.ease === 3 || document.hidden) return; if (gap < 50) { this.slow = this.late = 0; return }
-    this.late += gap; if (++this.slow < 12) return; this.ease = this.late / this.slow > 200 ? 3 : this.ease + 1; this.slow = this.late = 0
-    this.r.setPixelRatio(Math.min(devicePixelRatio, [2, 1, .75, .5][this.ease]!)); const l = this.sun.shadow; l.mapSize.setScalar(this.ease > 1 ? 1024 : 2048); l.map?.dispose(); l.map = null; this.r.shadowMap.autoUpdate = this.ease < 2; this.r.shadowMap.needsUpdate = true; this.size()
+    if (document.hidden) return
+    if (gap < 50) {
+      // a window in the background is slowed down too: when the speed is back, so is the sharpness
+      this.slow = this.late = 0; if (this.ease && this.ups < 4 && gap < 40 && ++this.quick > 45) { this.ups++; this.look(0) } return
+    }
+    this.quick = 0; this.late += gap; if (this.ease === 3 || ++this.slow < 12) return; this.look(this.late / this.slow > 200 ? 3 : this.ease + 1)
+  }
+  private look(ease: number) {
+    this.ease = ease; this.slow = this.late = this.quick = 0; this.r.setPixelRatio(Math.min(devicePixelRatio, [2, 1, .75, .5][ease]!)); const l = this.sun.shadow; l.mapSize.setScalar([4096, 2048, 1024, 1024][ease]!); l.map?.dispose(); l.map = null; this.r.shadowMap.autoUpdate = ease < 2; this.r.shadowMap.needsUpdate = true; this.size()
   }
   /** One picture. Also called from outside while filming, with a clock that stands still in between. */
   advance(dt: number, t: number) {
