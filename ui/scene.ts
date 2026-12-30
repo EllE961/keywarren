@@ -121,7 +121,17 @@ export class Scene {
     for (const [id, c] of want) { let el = this.tags.get(id); if (!el) { el = document.createElement('div'); this.names.append(el); this.tags.set(id, el) } el.className = `tag ${c} ${id === s.start ? 'first' : ''}`; el.textContent = r.name(id) }
   }
   private frame() {
-    const t = performance.now(), dt = Math.min(.05, (t - this.last) / 1000); this.last = t; this.advance(dt, t / 1000)
+    const t = performance.now(), gap = t - this.last; this.turn++
+    // a machine that cannot keep up also gets a rest between two pictures, so that buttons answer
+    if (this.ease === 3 && this.turn % 2) return
+    this.last = t; this.pace(gap); if (this.ease > 1) this.r.shadowMap.needsUpdate = this.turn % 12 < 2; this.advance(Math.min(.05, gap / 1000), t / 1000)
+  }
+  /** 0 is everything. Each step down costs some sharpness, and is taken when twelve pictures in a row came too slowly. */
+  ease = 0; private turn = 0; private slow = 0; private late = 0
+  private pace(gap: number) {
+    if (this.ease === 3 || document.hidden) return; if (gap < 50) { this.slow = this.late = 0; return }
+    this.late += gap; if (++this.slow < 12) return; this.ease = this.late / this.slow > 200 ? 3 : this.ease + 1; this.slow = this.late = 0
+    this.r.setPixelRatio(Math.min(devicePixelRatio, [2, 1, .75, .5][this.ease]!)); const l = this.sun.shadow; l.mapSize.setScalar(this.ease > 1 ? 1024 : 2048); l.map?.dispose(); l.map = null; this.r.shadowMap.autoUpdate = this.ease < 2; this.r.shadowMap.needsUpdate = true; this.size()
   }
   /** One picture. Also called from outside while filming, with a clock that stands still in between. */
   advance(dt: number, t: number) {

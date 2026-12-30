@@ -21,13 +21,14 @@ jobs:
   screen:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy: { matrix: { part: [hill, consoles] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm install -g pnpm@10.18.3 && pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: node scripts/check-screen.mjs
+      - run: node scripts/check-screen.mjs ${{ matrix.part }}
   site:
     needs: [app, screen]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
