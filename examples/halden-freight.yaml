@@ -1,0 +1,117 @@
+name: Halden Freight
+domain: halden.local
+about: "A freight company with 44 people. Nobody meant any harm. Six small shortcuts, taken over ten years, now lead to the top."
+start: bilal
+units: [Sales, Finance, HR, Warehouse, Engineering, Management, IT, Servers, Services, Admins]
+people:
+  - {id: ines, name: Ines, unit: Sales, groups: [sales-team]}
+  - {id: koji, name: Koji, unit: Sales, groups: [sales-team]}
+  - {id: rafa, name: Rafa, unit: Sales, groups: [sales-team]}
+  - {id: mira, name: Mira, unit: Sales, groups: [sales-team]}
+  - {id: anton, name: Anton, unit: Sales, groups: [sales-team]}
+  - {id: zeina, name: Zeina, unit: Sales, groups: [sales-team]}
+  - {id: paul, name: Paul, unit: Sales, groups: [sales-team]}
+  - {id: leila, name: Leila, unit: Sales, groups: [sales-team]}
+  - {id: tomas, name: Tomas, unit: Finance, groups: [finance-team]}
+  - {id: grace, name: Grace, unit: Finance, groups: [finance-team]}
+  - {id: hamid, name: Hamid, unit: Finance, groups: [finance-team]}
+  - {id: ruth, name: Ruth, unit: Finance, groups: [finance-team]}
+  - {id: oskar, name: Oskar, unit: Finance, groups: [finance-team]}
+  - {id: yuki, name: Yuki, unit: Finance, groups: [finance-team]}
+  - {id: noor, name: Noor, unit: HR, groups: [hr-team]}
+  - {id: emily, name: Emily, unit: HR, groups: [hr-team]}
+  - {id: farid, name: Farid, unit: HR, groups: [hr-team]}
+  - {id: clara, name: Clara, unit: HR, groups: [hr-team]}
+  - {id: sven, name: Sven, unit: HR, groups: [hr-team]}
+  - {id: bilal, name: Bilal, unit: Warehouse, groups: [warehouse-team]}
+  - {id: jonas, name: Jonas, unit: Warehouse, groups: [warehouse-team, shift-leads]}
+  - {id: petra, name: Petra, unit: Warehouse, groups: [warehouse-team, shift-leads]}
+  - {id: omari, name: Omari, unit: Warehouse, groups: [warehouse-team]}
+  - {id: lucia, name: Lucia, unit: Warehouse, groups: [warehouse-team]}
+  - {id: dag, name: Dag, unit: Warehouse, groups: [warehouse-team]}
+  - {id: samir, name: Samir, unit: Warehouse, groups: [warehouse-team]}
+  - {id: tuva, name: Tuva, unit: Warehouse, groups: [warehouse-team]}
+  - {id: ned, name: Ned, unit: Warehouse, groups: [warehouse-team]}
+  - {id: lina, name: Lina, unit: Engineering, groups: [engineering-team]}
+  - {id: marco, name: Marco, unit: Engineering, groups: [engineering-team]}
+  - {id: aiko, name: Aiko, unit: Engineering, groups: [engineering-team]}
+  - {id: viktor, name: Viktor, unit: Engineering, groups: [engineering-team]}
+  - {id: salma, name: Salma, unit: Engineering, groups: [engineering-team]}
+  - {id: hugo, name: Hugo, unit: Engineering, groups: [engineering-team, software-team]}
+  - {id: nadia, name: Nadia, unit: Engineering, groups: [engineering-team]}
+  - {id: theo, name: Theo, unit: Engineering, groups: [engineering-team]}
+  - {id: helena, name: Helena, unit: Management, groups: [management-team]}
+  - {id: idris, name: Idris, unit: Management, groups: [management-team]}
+  - {id: maud, name: Maud, unit: Management, groups: [management-team]}
+  - {id: omar, name: Omar, unit: IT, groups: [it-team, help-desk]}
+  - {id: priya, name: Priya, unit: IT, groups: [it-team, server-team]}
+  - {id: hana, name: Hana, unit: IT, groups: [it-team, server-team]}
+  - {id: felix, name: Felix, unit: IT, groups: [it-team, help-desk]}
+  - {id: joel, name: Joel, unit: IT, groups: [it-team, software-team]}
+  - {id: admin-priya, name: "Priya (admin)", unit: Admins, groups: [domain-admins]}
+  - {id: admin-hana, name: "Hana (admin)", unit: Admins, groups: [domain-admins]}
+  - {id: svc-backup, name: Backup service, unit: Services, service: true, password: strong}
+  - {id: svc-scan, name: Scanner service, unit: Services, service: true, password: strong, groups: [warehouse-devices]}
+  - {id: svc-web, name: Website service, unit: Services, service: true, password: managed, readers: [web1]}
+  - {id: svc-payroll, name: Payroll service, unit: Services, service: true, password: strong}
+groups:
+  - {id: sales-team, name: Sales team, unit: Sales}
+  - {id: finance-team, name: Finance team, unit: Finance}
+  - {id: hr-team, name: HR team, unit: HR}
+  - {id: warehouse-team, name: Warehouse team, unit: Warehouse, groups: [warehouse-devices]}
+  - {id: engineering-team, name: Engineering team, unit: Engineering}
+  - {id: management-team, name: Management team, unit: Management}
+  - {id: it-team, name: IT team, unit: IT}
+  - {id: help-desk, name: Help desk, unit: IT}
+  - {id: server-team, name: Server team, unit: IT}
+  - {id: software-team, name: Software rollout, unit: IT}
+  - {id: shift-leads, name: Shift leads, unit: Warehouse}
+  - {id: warehouse-devices, name: Warehouse devices, unit: Warehouse, note: "Made for handheld scanners. Somebody put the whole warehouse team in."}
+  - {id: file-owners, name: File owners, unit: Servers}
+  - {id: cert-users, name: Certificate users, unit: Servers}
+computers:
+  - {id: dc1, name: DC1, role: controller, signedIn: [admin-priya]}
+  - {id: dc2, name: DC2, role: controller}
+  - {id: pc-bilal, name: PC Bilal, unit: Warehouse, signedIn: [bilal], laps: true}
+  - {id: pc-jonas, name: PC Jonas, unit: Warehouse, signedIn: [jonas], laps: true}
+  - {id: pc-noor, name: PC Noor, unit: HR, signedIn: [noor], laps: true}
+  - {id: pc-tomas, name: PC Tomas, unit: Finance, signedIn: [tomas], laps: true}
+  - {id: pc-ines, name: PC Ines, unit: Sales, signedIn: [ines], laps: true}
+  - {id: pc-lina, name: PC Lina, unit: Engineering, signedIn: [lina], laps: true}
+  - {id: pc-hugo, name: PC Hugo, unit: Engineering, signedIn: [hugo], laps: true}
+  - {id: pc-helena, name: PC Helena, unit: Management, signedIn: [helena], laps: true}
+  - {id: pc-omar, name: PC Omar, unit: IT, signedIn: [omar], laps: true}
+  - {id: pc-joel, name: PC Joel, unit: IT, signedIn: [joel], laps: true}
+  - {id: files, name: File server, unit: Servers, role: server, admins: [file-owners, server-team], signedIn: [admin-hana]}
+  - {id: scan1, name: Scan station, unit: Warehouse, role: server, admins: [warehouse-devices], signedIn: [felix], note: "Felix from the help desk repairs it now and then."}
+  - {id: web1, name: Web server, unit: Servers, role: server, admins: [engineering-team], actsFor: [files]}
+  - {id: pay1, name: Payroll server, unit: Servers, role: server, admins: [svc-payroll, server-team], signedIn: [svc-payroll]}
+  - {id: backup1, name: Backup server, unit: Servers, role: server, admins: [server-team, svc-backup]}
+  - {id: mail1, name: Mail server, unit: Servers, role: server, admins: [server-team]}
+  - {id: ca1, name: Certificate server, unit: Servers, role: server, admins: [server-team]}
+policies:
+  - {id: pol-rollout, name: Software rollout policy, links: [Servers, Engineering]}
+  - {id: pol-screen, name: Screen lock policy, links: [domain]}
+templates:
+  - {id: tpl-web, name: Web certificate, enroll: [cert-users], anyName: true, signIn: true, note: "Copied from an example and never looked at again."}
+  - {id: tpl-mail, name: Mail certificate, enroll: [domain-users], signIn: false}
+permissions:
+  - {who: help-desk, right: GenericAll, on: HR, note: "Meant only for forgotten passwords."}
+  - {who: help-desk, right: ForceChangePassword, on: Warehouse}
+  - {who: help-desk, right: ForceChangePassword, on: Sales}
+  - {who: hr-team, right: AddMember, on: file-owners, note: "HR decides who may see the personnel files."}
+  - {who: svc-backup, right: GetChanges, on: domain}
+  - {who: svc-backup, right: GetChangesAll, on: domain, note: "An old backup program asked for it."}
+  - {who: software-team, right: GenericWrite, on: pol-rollout}
+  - {who: help-desk, right: ReadLAPSPassword, on: Sales, only: computers}
+  - {who: finance-team, right: WriteOwner, on: svc-payroll}
+  - {who: svc-payroll, right: AddMember, on: cert-users}
+  - {who: server-team, right: GenericAll, on: Servers, only: computers}
+  - {who: management-team, right: GenericWrite, on: sales-team}
+  - {who: help-desk, right: ForceChangePassword, on: Management, deny: true}
+needs:
+  - {who: help-desk, right: ForceChangePassword, on: HR, why: "The help desk resets forgotten passwords."}
+  - {who: help-desk, right: ForceChangePassword, on: Warehouse, why: "The help desk resets forgotten passwords."}
+  - {who: hr-team, right: AddMember, on: file-owners, why: "HR decides who sees the personnel files."}
+  - {who: software-team, right: GenericWrite, on: pol-rollout, why: "New programs are rolled out with this policy."}
+watch: {signals: [directory copy, certificate, new member], answer: 60}

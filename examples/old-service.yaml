@@ -1,0 +1,18 @@
+name: The old service account
+domain: rowan.local
+about: A backup program was set up years ago with a short password and the right to copy the whole directory. Everybody in the company can try to guess it.
+start: dina
+units: [Shop, Office, Services]
+people:
+  - {id: dina, name: Dina, unit: Shop}
+  - {id: leo, name: Leo, unit: Shop}
+  - {id: marta, name: Marta, unit: Office}
+  - {id: yusuf, name: Yusuf, unit: Office}
+  - {id: admin-marta, name: Marta (admin), unit: Office, groups: [domain-admins]}
+  - {id: svc-backup, name: Backup service, unit: Services, service: true, password: weak}
+computers:
+  - {id: dc1, name: DC1, role: controller}
+permissions:
+  - {who: svc-backup, right: GetChanges, on: domain}
+  - {who: svc-backup, right: GetChangesAll, on: domain, note: The backup program asked for it.}
+watch: {signals: [service ticket, directory copy], answer: 90}

@@ -1,0 +1,1 @@
+export const EXAMPLES = Object.entries(import.meta.glob('../examples/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([k, text]) => ({ id: k.split('/').pop()!.replace('.yaml', ''), text }))

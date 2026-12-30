@@ -1,0 +1,27 @@
+name: Small office
+domain: brightside.local
+about: One helper in IT was given full control over a colleague, long ago, to get a job done. Nobody took it back.
+start: omar
+units: [IT, HR, Finance, Servers]
+people:
+  - {id: omar, name: Omar, unit: IT, groups: [help-desk]}
+  - {id: priya, name: Priya, unit: IT, groups: [domain-admins], note: The only administrator.}
+  - {id: noor, name: Noor, unit: HR, groups: [hr-team]}
+  - {id: emily, name: Emily, unit: HR, groups: [hr-team]}
+  - {id: tomas, name: Tomas, unit: Finance, groups: [finance-team]}
+  - {id: grace, name: Grace, unit: Finance, groups: [finance-team]}
+groups:
+  - {id: help-desk, name: Help desk, unit: IT}
+  - {id: hr-team, name: HR team, unit: HR}
+  - {id: finance-team, name: Finance team, unit: Finance}
+computers:
+  - {id: dc1, name: DC1, role: controller}
+  - {id: hr-files, name: HR files, unit: Servers, role: server, admins: [noor]}
+  - {id: pc-omar, name: PC Omar, unit: IT, signedIn: [omar]}
+  - {id: pc-noor, name: PC Noor, unit: HR, signedIn: [noor]}
+permissions:
+  - {who: help-desk, right: GenericAll, on: HR, note: "Given in a hurry, so that the help desk can reset passwords."}
+  - {who: hr-team, right: GenericWrite, on: help-desk}
+  - {who: noor, right: WriteDacl, on: domain, note: Left over from moving the payroll program.}
+needs:
+  - {who: help-desk, right: ForceChangePassword, on: HR, why: The help desk resets forgotten passwords.}

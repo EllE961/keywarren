@@ -1,0 +1,25 @@
+name: Groups in groups
+domain: lakeside.local
+about: The interns are only allowed to use the printers. Four groups further up, that makes them administrators.
+start: sofia
+units: [School, Office, Groups]
+people:
+  - {id: sofia, name: Sofia, unit: School, groups: [interns]}
+  - {id: ben, name: Ben, unit: School, groups: [interns]}
+  - {id: amira, name: Amira, unit: Office, groups: [office-team]}
+  - {id: karl, name: Karl, unit: Office, groups: [printer-managers]}
+  - {id: admin-karl, name: Karl (admin), unit: Office, groups: [domain-admins]}
+groups:
+  - {id: interns, name: Interns, unit: Groups, groups: [printer-users]}
+  - {id: printer-users, name: Printer users, unit: Groups, groups: [printer-managers], note: Put into Printer managers during a move. It should have been the other way round.}
+  - {id: printer-managers, name: Printer managers, unit: Groups, groups: [device-team]}
+  - {id: device-team, name: Device team, unit: Groups}
+  - {id: office-team, name: Office team, unit: Groups}
+computers:
+  - {id: dc1, name: DC1, role: controller}
+  - {id: print1, name: Print server, unit: Office, role: server, admins: [device-team], signedIn: [admin-karl]}
+needs:
+  - {who: karl, right: ForceChangePassword, on: School, why: Karl resets the passwords of the interns.}
+permissions:
+  - {who: printer-managers, right: ForceChangePassword, on: School}
+watch: {signals: [], answer: 60}

@@ -1,0 +1,18 @@
+name: The forgotten sign-in
+domain: northgate.local
+about: No permission is wrong here. An administrator only forgot to sign out of an ordinary server.
+start: lina
+units: [Design, IT, Servers]
+people:
+  - {id: lina, name: Lina, unit: Design, groups: [design]}
+  - {id: marco, name: Marco, unit: Design, groups: [design]}
+  - {id: hana, name: Hana, unit: IT, groups: [server-team]}
+  - {id: admin-hana, name: Hana (admin), unit: IT, groups: [domain-admins]}
+groups:
+  - {id: design, name: Design, unit: Design}
+  - {id: server-team, name: Server team, unit: IT}
+computers:
+  - {id: dc1, name: DC1, role: controller, signedIn: [admin-hana]}
+  - {id: render, name: Render server, unit: Servers, role: server, admins: [design, server-team], signedIn: [admin-hana]}
+  - {id: pc-lina, name: PC Lina, unit: Design, signedIn: [lina]}
+watch: {signals: [administrator sign-in], answer: 240}

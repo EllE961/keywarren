@@ -1,0 +1,18 @@
+name: The hidden template
+domain: summit.local
+about: Somebody removed Nils from every administrator, one by one. An hour later the rights were back, because they stand in the template.
+start: nils
+units: [IT, Admins]
+people:
+  - {id: nils, name: Nils, unit: IT, groups: [old-support]}
+  - {id: tara, name: Tara, unit: IT}
+  - {id: admin-tara, name: Tara (admin), unit: Admins, groups: [domain-admins]}
+  - {id: admin-luis, name: Luis (admin), unit: Admins, groups: [domain-admins]}
+groups:
+  - {id: old-support, name: Old support, unit: IT, note: The company behind it left three years ago.}
+computers:
+  - {id: dc1, name: DC1, role: controller}
+permissions:
+  - {who: old-support, right: ForceChangePassword, on: admin-template, note: AdminSDHolder is copied to every protected administrator once an hour.}
+  - {who: tara, right: GenericAll, on: Admins, note: "Looks dangerous, but does not reach protected administrators."}
+watch: {signals: [password reset], answer: 30}

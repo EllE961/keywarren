@@ -1,0 +1,19 @@
+name: The web certificate
+domain: harbour.local
+about: A certificate template lets whoever asks write any name on it. Also the name of the administrator.
+start: ravi
+units: [Web, Office, Admins]
+people:
+  - {id: ravi, name: Ravi, unit: Web, groups: [web-team]}
+  - {id: julia, name: Julia, unit: Web, groups: [web-team]}
+  - {id: henrik, name: Henrik, unit: Office}
+  - {id: admin-mona, name: Mona (admin), unit: Admins, groups: [domain-admins]}
+groups:
+  - {id: web-team, name: Web team, unit: Web}
+computers:
+  - {id: dc1, name: DC1, role: controller}
+  - {id: web1, name: Web server, unit: Web, role: server, admins: [web-team]}
+templates:
+  - {id: web-cert, name: Web certificate, enroll: [web-team], anyName: true, signIn: true}
+  - {id: mail-cert, name: Mail certificate, enroll: [domain-users], signIn: true}
+watch: {signals: [certificate], answer: 60}
