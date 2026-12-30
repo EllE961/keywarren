@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import * as A from '../core/admin.ts'
 import { ADMIN_TEMPLATE, DOMAIN, type Directory, type Permission, type Right } from '../core/design.ts'
 import { Realm } from '../core/engine.ts'
+import { attributes, dn, scopeOf } from '../core/powershell.ts'
 import { isAdvanced, WHO } from './Console.tsx'
 import { act, useState_ } from './store.ts'
 import { Dialog, List, Message, Pic, Picker, short, Tabs, type Row } from './Windows.tsx'
@@ -10,12 +11,12 @@ import { Dialog, List, Message, Pic, Picker, short, Tabs, type Row } from './Win
 type Draft = { d: Directory; r: Realm; id: string; put: (d: Directory) => void }
 export function Properties({ id, close, go }: { id: string; close: () => void; go: (id: string) => void }) {
   const { d: now } = useState_(), [d, put] = useState(now), r = useMemo(() => new Realm(d), [d]), t = r.get(id), adv = isAdvanced() || t.kind === 'template', dirty = d !== now
-  const tabs = ['General', ...(t.kind === 'person' || t.kind === 'service' ? ['Account', 'Member Of'] : t.kind === 'group' ? ['Members', 'Member Of'] : t.kind === 'computer' ? ['Member Of', 'Delegation', 'LAPS'] : t.kind === 'template' ? ['Extensions', 'Subject Name', 'Issuance Requirements'] : []), ...(adv ? ['Security'] : [])], [tab, setTab] = useState(tabs[0]!)
+  const tabs = ['General', ...(t.kind === 'person' || t.kind === 'service' ? ['Account', 'Member Of'] : t.kind === 'group' ? ['Members', 'Member Of'] : t.kind === 'computer' ? ['Member Of', 'Delegation', 'LAPS'] : t.kind === 'template' ? ['Extensions', 'Subject Name', 'Issuance Requirements'] : []), ...(isAdvanced() && t.kind !== 'template' ? ['Object'] : []), ...(adv ? ['Security'] : []), ...(isAdvanced() && !['template', 'domain', 'adminTemplate'].includes(t.kind) ? ['Attribute Editor'] : [])], [tab, setTab] = useState(tabs[0]!)
   const save = () => { if (dirty) act.change(d) }, x: Draft = { d, r, id, put }, first = t.kind === 'domain' ? d.domain : t.name
   return <Dialog title={`${first} Properties`} icon={t.kind} close={close} foot={<><button className="wb def" onClick={() => { save(); close() }}>OK</button><button className="wb" onClick={close}>Cancel</button><button className="wb" disabled={!dirty} onClick={() => { save(); put(act.current()) }}>Apply</button></>}>
     <Tabs all={tabs} now={tab} go={setTab} /><div className="page" role="tabpanel">
       {tab === 'General' && <General {...x} adv={adv} />}{tab === 'Account' && <Account {...x} />}{tab === 'Member Of' && <MemberOf {...x} go={go} />}{tab === 'Members' && <Members {...x} go={go} />}
-      {tab === 'Delegation' && <Delegation {...x} />}{tab === 'LAPS' && <Laps {...x} />}{tab === 'Subject Name' && <Subject {...x} />}{tab === 'Issuance Requirements' && <Issuance {...x} />}{tab === 'Extensions' && <Extensions {...x} />}{tab === 'Security' && <Security {...x} />}
+      {tab === 'Delegation' && <Delegation {...x} />}{tab === 'LAPS' && <Laps {...x} />}{tab === 'Subject Name' && <Subject {...x} />}{tab === 'Issuance Requirements' && <Issuance {...x} />}{tab === 'Extensions' && <Extensions {...x} />}{tab === 'Security' && <Security {...x} />}{tab === 'Object' && <ObjectTab {...x} />}{tab === 'Attribute Editor' && <Attributes {...x} />}
     </div></Dialog>
 }
 function General({ d, r, id, put, adv }: Draft & { adv: boolean }) {
@@ -23,7 +24,7 @@ function General({ d, r, id, put, adv }: Draft & { adv: boolean }) {
   return <><div className="head"><Pic n={t.kind} /><b>{t.name}</b></div>
     {!t.built && plain && <label className="field"><span>{t.kind === 'group' ? 'Group name:' : t.kind === 'computer' ? 'Computer name:' : 'Display name:'}</span><input value={t.name} onChange={e => put(A.change(d, id, { name: e.target.value || t.id }))} /></label>}
     {(plain || t.kind === 'unit') && <label className="field"><span>Description:</span><input value={t.note ?? ''} onChange={e => note(e.target.value)} /></label>}
-    {t.kind === 'group' && <><div className="field"><span>Group scope:</span><output>Global</output></div><div className="field"><span>Group type:</span><output>Security</output></div></>}
+    {t.kind === 'group' && <><div className="field"><span>Group scope:</span><output>{scopeOf(id) === 'Domain Local' ? 'Builtin local' : scopeOf(id)}</output></div><div className="field"><span>Group type:</span><output>Security</output></div></>}
     {t.kind === 'computer' && <div className="field"><span>Role:</span><output>{{ workstation: 'Workstation', server: 'Member server', controller: 'Domain controller' }[t.computer?.role ?? 'workstation']}</output></div>}
     {t.kind === 'domain' && <div className="field"><span>Domain name (pre-Windows 2000):</span><output>{short(d)}</output></div>}
     {id === ADMIN_TEMPLATE && <p className="cap">Its permissions are copied to every protected account and group, every 60 minutes by default. Look at the Security tab.</p>}
@@ -31,6 +32,11 @@ function General({ d, r, id, put, adv }: Draft & { adv: boolean }) {
     {t.guarded && <p className="cap">This object is protected: it is a member of an administrative group, so its permissions come from AdminSDHolder.</p>}
     {!adv && <p className="where">Who may change this object is on the Security tab. It appears when View, Advanced Features is on.</p>}</>
 }
+function ObjectTab({ d, r, id }: Draft) {
+  const t = r.get(id), where = dn(d, r, id).split(',').filter(x => !x.startsWith('DC=')).reverse().map(x => x.slice(3)).join('/')
+  return <><div className="field"><span>Canonical name of object:</span><output>{d.domain}{where && `/${where}`}</output></div><div className="field"><span>Object class:</span><output>{{ person: 'User', service: 'User', group: 'Group', computer: 'Computer', unit: 'Organizational Unit', domain: 'Domain', adminTemplate: 'Container', policy: '', template: '' }[t.kind]}</output></div><div className="field"><span>Protected by AdminSDHolder:</span><output>{t.guarded ? 'Yes' : 'No'}</output></div><p className="where">The canonical name reads from the domain down. The distinguished name, on the Attribute Editor tab, says the same from the inside out.</p></>
+}
+function Attributes({ d, r, id }: Draft) { const [row, setRow] = useState<string | null>(null), all = attributes(d, r, id), one = all.find(x => x[0] === row); return <><p className="cap">Attributes:</p><List label="Attributes" cols={['Attribute', 'Value']} rows={all.map(([k, v]) => ({ id: k, cells: [k, v] }))} chosen={row} choose={setRow} /><p className="where whole">{one ? one[1] : 'This is how the directory itself stores the object. Choose a line to read all of it.'}</p></> }
 function Account({ d, r, id, put }: Draft) {
   const p = r.get(id).person!, pw = p.service ? { weak: 'Short and old. It can be guessed.', strong: 'Long and random.', managed: 'Managed by the domain, and changed by itself.' }[p.password ?? 'strong'] : null
   return <><div className="field"><span>User logon name:</span><output>{id}@{d.domain}</output></div><div className="field"><span>User logon name (pre-Windows 2000):</span><output>{short(d)}\{id}</output></div><fieldset><legend>Account options</legend><label className="chk"><input type="checkbox" checked={!!p.disabled} onChange={e => put(A.change(d, id, { disabled: e.target.checked }))} />Account is disabled</label></fieldset>{pw && <div className="field"><span>Password of this service:</span><output>{pw}</output></div>}</>

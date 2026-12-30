@@ -59,7 +59,7 @@ Such files describe a real company: keep them out of repositories, issues and ch
 ## Changing Keywarren itself
 
 `core/design.ts` checks files, `core/engine.ts` turns rights into steps, `core/repair.ts` plans, `core/live.ts` plays weeks,
-`core/words.ts` explains each step, `core/admin.ts` holds what the Windows-like consoles can do, `core/tasks.ts` the exercises (each needs a
+`core/words.ts` explains each step, `core/admin.ts` holds what the Windows-like consoles can do, `core/powershell.ts` writes a change as commands, `core/tasks.ts` the exercises (each needs a
 solution in `core/admin.test.ts`), `core/commands.ts` is shared by terminal and MCP. A new kind of step needs a line in `words.ts`
 and in `PACE`. Run `pnpm check`, then `pnpm build` and `pnpm check:screen`. Explanations stay plain and defensive: what a step
 means, what one would see, how to close it. No attack commands.

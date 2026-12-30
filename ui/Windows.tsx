@@ -3,8 +3,10 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom'
 import { DOMAIN, type Directory, type Kind } from '../core/design.ts'
 import { Realm, type Thing } from '../core/engine.ts'
+import { scopeOf } from '../core/powershell.ts'
 
 export const TYPE: Record<Kind, string> = { person: 'User', service: 'User', group: 'Security Group - Global', computer: 'Computer', unit: 'Organizational Unit', policy: 'Group Policy Object', template: 'Certificate Template', domain: 'domainDNS', adminTemplate: 'container' }
+export const typeOf = (t: Thing) => t.kind === 'group' ? `Security Group - ${scopeOf(t.id)}` : TYPE[t.kind]
 export const short = (d: Directory) => d.domain.split('.')[0]!.toUpperCase()
 
 const PIC: Record<string, ReactNode> = {
@@ -22,6 +24,13 @@ const PIC: Record<string, ReactNode> = {
   find: <><circle cx="6.500" cy="6.500" r="4" fill="none" stroke="#44525C" strokeWidth="1.500" /><path d="M9.700 9.700L14 14" stroke="#44525C" strokeWidth="2" /></>,
   up: <><path d="M1.500 4h5l1.300 1.600h6.700v8h-13z" fill="#EBC25E" stroke="#B48A24" strokeWidth=".7" /><path d="M8 12V8M6 9.500L8 7.500l2 2" stroke="#1D6B52" strokeWidth="1.400" fill="none" /></>,
   props: <><rect x="2.500" y="1.500" width="11" height="13" fill="#fff" stroke="#5C6B78" strokeWidth=".9" /><path d="M4.500 5l1 1 1.500-2M4.500 10l1 1 1.500-2M8.500 5.500h3M8.500 10.500h3" stroke="#1D6B52" fill="none" /></>,
+  server: <><rect x="4" y="1.500" width="8" height="13" rx="1" fill="#5C6B78" /><path d="M5.500 4.500h5M5.500 7h5" stroke="#C9D6DE" /><circle cx="8" cy="11.500" r="1" fill="#7DE0A8" /></>,
+  manager: <><rect x="1.500" y="2" width="13" height="12" rx="1.200" fill="#2B4A66" /><rect x="3" y="5" width="4.500" height="3.500" fill="#8FC7EE" /><rect x="8.500" y="5" width="4.500" height="3.500" fill="#E9F2F8" /><rect x="3" y="9.500" width="4.500" height="3" fill="#E9F2F8" /><rect x="8.500" y="9.500" width="4.500" height="3" fill="#8FC7EE" /></>,
+  shell: <><rect x="1" y="2.500" width="14" height="11" rx="1.200" fill="#123A63" /><path d="M4 5.500L7 8l-3 2.500M8.500 11H12" stroke="#fff" strokeWidth="1.400" fill="none" /></>,
+  back: <path d="M9.500 3L4.500 8l5 5M4.500 8H13" stroke="#2D6DA8" strokeWidth="1.700" fill="none" />, next: <path d="M6.500 3l5 5-5 5M11.500 8H3" stroke="#2D6DA8" strokeWidth="1.700" fill="none" />,
+  tree: <><rect x="1.500" y="2.500" width="13" height="11" fill="#fff" stroke="#5C6B78" strokeWidth=".9" /><path d="M6.500 2.500v11M3 5h2M3 7.500h2M3 10h2" stroke="#5C6B78" /></>,
+  fresh: <><path d="M12.800 6.500A5 5 0 1 0 13 9" stroke="#1D6B52" strokeWidth="1.600" fill="none" /><path d="M13.500 2.500v4.200H9.300z" fill="#1D6B52" /></>, help: <><circle cx="8" cy="8" r="6.500" fill="#2D6DA8" /><path d="M6 6.300c.2-2.600 4.200-2.300 4 .1-.1 1.400-2 1.500-2 3M8 11v1.200" stroke="#fff" strokeWidth="1.400" fill="none" /></>,
+  bad: <><circle cx="8" cy="8" r="6.500" fill="#C42B1C" /><path d="M5.500 5.500l5 5M10.500 5.500l-5 5" stroke="#fff" strokeWidth="1.500" /></>, warn: <><path d="M8 1.500l7 12.500H1z" fill="#F2B705" /><path d="M8 6v4M8 11.500v1.200" stroke="#3A2C00" strokeWidth="1.500" /></>,
   delete: <path d="M3.500 3.500l9 9M12.500 3.500l-9 9" stroke="#A93226" strokeWidth="2.200" />,
 }
 export const Pic = ({ n, off }: { n: string; off?: boolean }) => <svg className={`pic ${off ? 'off' : ''}`} viewBox="0 0 16 16" aria-hidden>{PIC[n]}{off && <><circle cx="12" cy="12" r="3.500" fill="#44525C" /><path d="M12 10v3.500M10.700 12.300L12 13.700l1.300-1.400" stroke="#fff" fill="none" /></>}</svg>
@@ -62,18 +71,19 @@ export const Tabs = ({ all, now, go }: { all: string[]; now: string; go: (t: str
 
 export interface Row { id: string; cells: ReactNode[]; icon?: string; off?: boolean; faint?: boolean }
 /** A list with columns. One click chooses, two clicks open, the right button shows what can be done. */
-export function List({ cols, rows, chosen, choose, open, menu, del, none, label }: { cols: string[]; rows: Row[]; chosen: string | null; choose: (id: string) => void; open?: (id: string) => void; menu?: (id: string) => Item[]; del?: (id: string) => void; none?: string; label: string }) {
-  const show = useContext(Menus), body = useRef<HTMLTableSectionElement>(null)
+export function List({ cols, rows, chosen, choose, open, menu, del, none, label, drag }: { drag?: boolean; cols: string[]; rows: Row[]; chosen: string | null; choose: (id: string) => void; open?: (id: string) => void; menu?: (id: string) => Item[]; del?: (id: string) => void; none?: string; label: string }) {
+  const show = useContext(Menus), body = useRef<HTMLTableSectionElement>(null), [by, setBy] = useState<{ c: number; down: boolean } | null>(null)
+  if (by) { const text = (r: Row) => { const x = r.cells[by.c]; return typeof x === 'number' ? x : String(x ?? '') }; rows = [...rows].sort((a, b) => { const x = text(a), y = text(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'en', { numeric: true })) * (by.down ? -1 : 1) }) }
   const key = (e: KeyboardEvent, i: number) => {
     const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : -1
     if (rows[to]) { e.preventDefault(); choose(rows[to]!.id); (body.current!.children[to] as HTMLElement).focus() }
     if (e.key === 'Enter') { e.preventDefault(); open?.(rows[i]!.id) } if (e.key === 'Delete') del?.(rows[i]!.id)
   }
-  return <div className="lv"><table aria-label={label}><thead><tr>{cols.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody ref={body}>{rows.map((r, i) => <tr key={r.id} data-id={r.id} aria-selected={r.id === chosen} className={r.faint ? 'faint' : ''} tabIndex={r.id === chosen || (i === 0 && !rows.some(x => x.id === chosen)) ? 0 : -1} onClick={() => choose(r.id)} onDoubleClick={() => open?.(r.id)} onKeyDown={e => key(e, i)} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); choose(r.id); if (menu) { const b = e.currentTarget.getBoundingClientRect(); show(e.clientX ? { x: e.clientX, y: e.clientY } : { x: b.x + 40, y: b.bottom }, menu(r.id)) } }}>{r.cells.map((c, j) => <td key={j}>{j === 0 && r.icon && <Pic n={r.icon} off={r.off} />}{c}</td>)}</tr>)}</tbody></table>{!rows.length && <p className="none">{none ?? 'There are no items to show in this view.'}</p>}</div>
+  return <div className="lv"><table aria-label={label}><thead><tr>{cols.map((c, i) => <th key={c} aria-sort={by?.c === i ? by.down ? 'descending' : 'ascending' : undefined}><button tabIndex={-1} onClick={() => setBy(by?.c === i ? by.down ? null : { c: i, down: true } : { c: i, down: false })}>{c}<i>{by?.c === i ? by.down ? '⌄' : '⌃' : ''}</i></button></th>)}</tr></thead><tbody ref={body}>{rows.map((r, i) => <tr key={r.id} data-id={r.id} aria-selected={r.id === chosen} className={r.faint ? 'faint' : ''} tabIndex={r.id === chosen || (i === 0 && !rows.some(x => x.id === chosen)) ? 0 : -1} draggable={drag} onDragStart={e => { choose(r.id); e.dataTransfer.setData('text/keywarren', r.id); e.dataTransfer.effectAllowed = 'move' }} onClick={() => choose(r.id)} onDoubleClick={() => open?.(r.id)} onKeyDown={e => key(e, i)} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); choose(r.id); if (menu) { const b = e.currentTarget.getBoundingClientRect(); show(e.clientX ? { x: e.clientX, y: e.clientY } : { x: b.x + 40, y: b.bottom }, menu(r.id)) } }}>{r.cells.map((c, j) => <td key={j}>{j === 0 && r.icon && <Pic n={r.icon} off={r.off} />}{c}</td>)}</tr>)}</tbody></table>{!rows.length && <p className="none">{none ?? 'There are no items to show in this view.'}</p>}</div>
 }
 
 export interface Node { id: string; name: string; icon: string; kids?: Node[] }
-export function Tree({ nodes, chosen, choose, menu }: { nodes: Node[]; chosen: string; choose: (id: string) => void; menu?: (id: string) => Item[] }) {
+export function Tree({ nodes, chosen, choose, menu, drop }: { drop?: (what: string, into: string) => void; nodes: Node[]; chosen: string; choose: (id: string) => void; menu?: (id: string) => Item[] }) {
   const [shut, setShut] = useState<Set<string>>(new Set()), show = useContext(Menus), box = useRef<HTMLUListElement>(null)
   const turn = (id: string, close: boolean) => setShut(s => { const n = new Set(s); if (close) n.add(id); else n.delete(id); return n })
   const key = (e: KeyboardEvent) => {
@@ -81,7 +91,7 @@ export function Tree({ nodes, chosen, choose, menu }: { nodes: Node[]; chosen: s
     const to = e.key === 'ArrowDown' ? all[i + 1] : e.key === 'ArrowUp' ? all[i - 1] : undefined; if (to) { e.preventDefault(); to.focus(); choose(to.dataset.node!) }
     if (e.key === 'ArrowLeft') turn(id, true); if (e.key === 'ArrowRight') turn(id, false)
   }
-  const draw = (l: Node[], deep: number): ReactNode => l.map(n => <li key={n.id} role="none"><div className="node" style={{ paddingLeft: deep * 16 }}>{n.kids?.length ? <button className="twist" tabIndex={-1} aria-label={`${shut.has(n.id) ? 'Open' : 'Close'} ${n.name}`} onClick={() => turn(n.id, !shut.has(n.id))}>{shut.has(n.id) ? '▸' : '▾'}</button> : <span className="twist" />}<button role="treeitem" data-node={n.id} aria-selected={chosen === n.id} aria-expanded={n.kids?.length ? !shut.has(n.id) : undefined} tabIndex={chosen === n.id ? 0 : -1} onClick={() => choose(n.id)} onDoubleClick={() => turn(n.id, !shut.has(n.id))} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); choose(n.id); const b = e.currentTarget.getBoundingClientRect(), m = menu?.(n.id); if (m?.length) show(e.clientX ? { x: e.clientX, y: e.clientY } : { x: b.x + 30, y: b.bottom }, m) }}><Pic n={n.icon} />{n.name}</button></div>{n.kids && !shut.has(n.id) && <ul role="group">{draw(n.kids, deep + 1)}</ul>}</li>)
+  const draw = (l: Node[], deep: number): ReactNode => l.map(n => <li key={n.id} role="none"><div className="node" style={{ paddingLeft: deep * 16 }}>{n.kids?.length ? <button className="twist" tabIndex={-1} aria-label={`${shut.has(n.id) ? 'Open' : 'Close'} ${n.name}`} onClick={() => turn(n.id, !shut.has(n.id))}>{shut.has(n.id) ? '▸' : '▾'}</button> : <span className="twist" />}<button role="treeitem" data-node={n.id} aria-selected={chosen === n.id} aria-expanded={n.kids?.length ? !shut.has(n.id) : undefined} tabIndex={chosen === n.id ? 0 : -1} onClick={() => choose(n.id)} onDragOver={e => { if (drop && e.dataTransfer.types.includes('text/keywarren')) { e.preventDefault(); e.currentTarget.classList.add('over') } }} onDragLeave={e => e.currentTarget.classList.remove('over')} onDrop={e => { e.preventDefault(); e.currentTarget.classList.remove('over'); const x = e.dataTransfer.getData('text/keywarren'); if (x) drop?.(x, n.id) }} onDoubleClick={() => turn(n.id, !shut.has(n.id))} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); choose(n.id); const b = e.currentTarget.getBoundingClientRect(), m = menu?.(n.id); if (m?.length) show(e.clientX ? { x: e.clientX, y: e.clientY } : { x: b.x + 30, y: b.bottom }, m) }}><Pic n={n.icon} />{n.name}</button></div>{n.kids && !shut.has(n.id) && <ul role="group">{draw(n.kids, deep + 1)}</ul>}</li>)
   return <ul className="tree" role="tree" ref={box} onKeyDown={key}>{draw(nodes, 0)}</ul>
 }
 

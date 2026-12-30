@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { OWNERS } from '../core/design.ts'
 import { steps, type Edge } from '../core/engine.ts'
@@ -26,24 +27,42 @@ export function App() {
   }, [])
   // the hill gets another place beside the consoles, and is looked at anew
   useEffect(() => { const t = setTimeout(() => scene?.view(), 80); return () => clearTimeout(t) }, [!!s.tool, s.task])
-  return <div className={`app ${s.panel ? 'open' : ''} ${s.tool ? 'admin' : ''}`}>
+  return <div className={`app ${s.panel ? 'open' : ''} ${s.chosen ? 'looking' : ''} ${s.tool ? 'admin' : ''}`}>
     <div className="stage" ref={box} />
     <header>
       <button className="name" aria-expanded={s.panel === 'examples'} onClick={() => act.panel('examples')}><b>Keywarren</b><span>{s.d.name}</span><Icon n="down" /></button>
       <nav>
         <button className="icon" title="Undo (Ctrl+Z)" disabled={!s.back.length} onClick={act.undo}><Icon n="undo" /></button><button className="icon redo" title="Redo (Ctrl+Shift+Z)" disabled={!s.forward.length} onClick={act.redo}><Icon n="redo" /></button>
-        {!s.tool && <button className="icon fit" title="See everything (F)" onClick={() => scene?.view()}><Icon n="fit" /></button>}<i />
-        <button className="tool" aria-pressed={!!s.tool} title="Practise with consoles like the ones in Windows Server" onClick={() => act.tool(s.tool ? null : 'users')}><Icon n="window" />{s.tool ? 'Back to the hill' : 'Admin tools'}</button>{!s.tool && <button className="tool" aria-pressed={s.panel === 'add'} onClick={() => act.panel('add')}><Icon n="plus" />Add</button>}<button className="tool" aria-pressed={s.panel === 'file'} onClick={() => act.panel('file')}><Icon n="file" />File</button>
+        {!s.tool && <button className="icon fit" title="See everything (F)" onClick={() => scene?.view()}><Icon n="fit" /></button>}{!s.tool && <button className="icon" title="What the pieces mean" aria-pressed={s.panel === 'key'} onClick={() => act.panel('key')}><Icon n="help" /></button>}<i />
+        <button className="tool" aria-pressed={!!s.tool} title="Practise with consoles like the ones in Windows Server" onClick={() => act.tool(s.tool ? null : 'server')}><Icon n="window" />{s.tool ? 'Back to the hill' : 'Admin tools'}</button>{!s.tool && <button className="tool" aria-pressed={s.panel === 'add'} onClick={() => act.panel('add')}><Icon n="plus" />Add</button>}<button className="tool" aria-pressed={s.panel === 'file'} onClick={() => act.panel('file')}><Icon n="file" />File</button>
         {!s.tool && <button className="tool main" aria-pressed={s.panel === 'repair'} onClick={() => act.panel('repair')}><Icon n="shield" />Repair</button>}
       </nav>
     </header>
     {s.panel === 'examples' && <Examples />}
     {s.tool ? <><Console /><Coach /></> : !s.week && <Question />}
     {!s.tool && s.panel === 'thing' && s.chosen && <ThingPanel id={s.chosen} look={() => scene?.view(s.chosen!)} />}
-    {s.panel === 'repair' && <Repair />}{s.panel === 'add' && <AddPanel />}{s.panel === 'file' && <FilePanel />}
+    {s.panel === 'key' && <Key />}{s.panel === 'repair' && <Repair />}{s.panel === 'add' && <AddPanel />}{s.panel === 'file' && <FilePanel />}
     {s.week ? <WeekBar /> : !s.tool && <Foot />}
     {s.said && <div className="said" role="status">{s.said}</div>}
   </div>
+}
+const PIECES: [string, string, React.ReactNode][] = [
+  ['Person', 'An account of somebody who works here', <><circle cx="16" cy="9" r="5" /><path d="M7 28c0-3 4-4 6-13h6c2 9 6 10 6 13z" /></>],
+  ['Group', 'Whoever is in it may do what it may do', <><path className="teal" d="M3 24h26v4H3z" /><circle cx="10" cy="12" r="3.500" /><path d="M5 24c0-2 2-3 3-9h4c1 6 3 7 3 9z" /><circle cx="22" cy="12" r="3.500" /><path d="M17 24c0-2 2-3 3-9h4c1 6 3 7 3 9z" /></>],
+  ['Service', 'An account that a program uses', <><circle className="gold ring" cx="16" cy="15" r="7" /><path className="gold line" d="M16 4v4M16 22v4M5 15h4M23 15h4M8.200 7.200l2.800 2.800M21 20l2.800 2.800M8.200 22.800L11 20M21 10l2.800-2.800" /></>],
+  ['Computer', 'Somebody works on it', <><path className="slate" d="M4 6h24v16H4zM13 22h6v4h-6z" /><path className="blue" d="M7 9h18v10H7z" /></>],
+  ['Server', 'With a golden crown it holds the domain', <><path className="slate" d="M8 3h16v26H8z" /><path className="line pale" d="M11 9h10M11 14h10M11 19h10" /></>],
+  ['Policy', 'Settings for many computers at once', <><path className="plum" d="M7 4h18v22H7z" /><path className="line pale" d="M11 10h10M11 15h10M11 20h6" /></>],
+  ['Certificate', 'A form that can turn into a key', <><path className="pale" d="M4 7h24v17H4z" /><circle className="red" cx="22" cy="20" r="4" /></>],
+  ['Folder', 'Holds accounts, and passes rights on to them', <path className="gold" d="M4 8h9l2 3h13v14H4z" />],
+]
+/** What stands on the island, for somebody who sees it for the first time. */
+function Key() {
+  return <aside className="side" aria-label="What the pieces mean"><div className="title"><div><h2>The island</h2></div><button className="icon" title="Close" onClick={() => act.panel('key')}><Icon n="cross" /></button></div>
+    <p className="note">The castle is the whole domain: who takes it, owns the company. Each terrace is one more step away from it.</p>
+    <ul className="rules"><li><i style={{ background: '#9F392E' }} />Red rock: very few steps to the castle</li><li><i style={{ background: '#EDC68E' }} />Sand: many steps, but there is a way</li><li><i style={{ background: '#93C07A' }} />Meadow: outside the wall, no way up</li><li><i style={{ background: '#6B35D6' }} />Violet: stolen, or on the way that is shown</li></ul>
+    <h3>The pieces</h3><ul className="pieces">{PIECES.map(([n, t, p]) => <li key={n}><svg viewBox="0 0 32 32" aria-hidden>{p}</svg><div><b>{n}</b><small>{t}</small></div></li>)}</ul>
+    <h3>Looking around</h3><p className="note">Drag to turn, use the wheel to come closer, click a piece to read it. F shows everything again.</p></aside>
 }
 const Pct = (x: number) => `${Math.round(x * 100)}`
 function Question() {

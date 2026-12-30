@@ -3,7 +3,7 @@ import type { Directory } from './design.ts'
 import type { Realm } from './engine.ts'
 import { broken, exposed } from './repair.ts'
 
-export type Tool = 'users' | 'computer' | 'policy' | 'templates' | 'events'
+export type Tool = 'desktop' | 'server' | 'users' | 'computer' | 'policy' | 'templates' | 'events'
 export interface Exercise {
   id: string; title: string; /** The file it begins with. */ file: string; tool: Tool
   /** The request, as somebody would send it to an administrator. */ ask: string

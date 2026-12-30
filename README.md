@@ -2,11 +2,12 @@
 
 # Keywarren
 
-**A company network as a hill. Whoever stands near the top can take over everything. See why, and move them down.**
+**A company network as an island. Whoever stands near the castle can take over everything. See why, move them behind the wall,
+and practise it with consoles like the ones in Windows Server.**
 
 [![check](https://img.shields.io/github/actions/workflow/status/EllE961/keywarren/check.yml?branch=main&style=flat-square&label=check&labelColor=17212b&color=4c1f9e)](https://github.com/EllE961/keywarren/actions/workflows/check.yml)
 ![engine](https://img.shields.io/badge/engine-TypeScript-bc5b3e?style=flat-square&labelColor=17212b)
-![hill](https://img.shields.io/badge/hill-three.js%20%2B%20React-e8ae3c?style=flat-square&labelColor=17212b)
+![hill](https://img.shields.io/badge/island-three.js%20%2B%20React-e8ae3c?style=flat-square&labelColor=17212b)
 ![license](https://img.shields.io/badge/license-MIT-44525c?style=flat-square&labelColor=17212b)
 
 <img src="docs/assets/week.gif" width="100%" alt="An intruder with a stolen account climbs the hill of a freight company step by step, until the castle at the top changes colour">
@@ -20,14 +21,16 @@ a group ends up inside another group, an administrator forgets to sign out. Each
 the warehouse to the whole company.
 
 Keywarren shows those rows. The domain is a castle on a hill, and everybody stands as many terraces below it as they need steps
-to take it. Close a step, and people walk down. When nobody can reach the top, everybody stands outside the wall.
+to take it. The redder the rock, the fewer steps. Close a step, and people walk down. When nobody can reach the top, everybody
+stands on the green outside the wall.
 
 It is a model that runs in your browser. It contacts no network, attacks nothing, and what you open stays on your computer.
 
 ## Highlights
 
-- **Practise with the real consoles.** Users and Computers, Group Policy, Certificate Templates, Computer Management and the Event
-  Viewer, built after the ones in Windows Server, with twelve exercises.
+- **Practise as on a real server.** Server Manager, Users and Computers, Group Policy, Certificate Templates, Computer Management and
+  the Event Viewer, built after the ones in Windows Server, with twelve exercises.
+- **Every click as a command.** The PowerShell history shows what would do the same on a real server.
 - **Distance is danger.** One look tells who is close to the top, and why.
 - **A week that is played.** People sign in and leave, an intruder waits for the right moment, alarms go off, defenders answer.
 - **Repairs that were tried.** The plan is the shortest one it can find that still lets everybody do the work you wrote down.
@@ -40,11 +43,15 @@ It is a model that runs in your browser. It contacts no network, attacks nothing
 
 ## Practise as an administrator
 
-**Admin tools** opens consoles that look and work like the ones in Windows Server: the same tree, the same right-click menus, the
-same Properties windows with their tabs, and changes that count only after OK or Apply. The Security tab is hidden until Advanced
-Features is on, as it is there. What you learn here, you find again on a real server.
+**Admin tools** opens a server desktop with consoles that look and work like the ones in Windows Server: Server Manager with its Tools
+menu, the same trees and right-click menus, accounts that are dragged into another folder, the same Properties windows with their
+tabs, and changes that count only after OK or Apply. The Security tab and the Attribute Editor are hidden until Advanced Features is
+on, as they are there. Type `dsa.msc` or `gpmc.msc` into the taskbar, and the console with that name opens.
 
 <img src="docs/assets/consoles.gif" width="100%" alt="The Delegation of Control Wizard gives the help desk one right, and the old full control is removed in the Advanced Security Settings">
+
+**PowerShell history**, in the taskbar, writes down each change as the command for it, such as `Add-ADGroupMember` or `dsacls`. Nothing
+is run. Where there is no simple command, it says so.
 
 Twelve exercises come as requests, the way an administrator gets them. Each is checked against the directory itself, so every way that
 works counts. Hints come one by one, only when you ask.
@@ -220,6 +227,7 @@ Every command above is a tool. They read files inside the folder they are starte
   takes is a guess that stands in one table, [`PACE`](core/live.ts). Compare two versions with the weeks. Do not forecast with them.
 - **Not in the model:** trusts between domains, permissions on file shares, cloud directories, holes in software. Protected Users does
   not change delegation here.
+- **The PowerShell lines** follow Microsoft's documentation, but were never run on a real domain. Read them before you use one.
 - **The import** was tested with made-up companies written in the collector's format. If a real export is read wrongly, please open an issue
   without attaching the export.
 - Nobody standing on the hill means that no way *in this model* is left.

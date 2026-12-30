@@ -2,10 +2,10 @@
 import { DOMAIN, OWNERS } from '../core/design.ts'
 import type { Realm, Thing } from '../core/engine.ts'
 
-export const TOP = 3.4, STEP = 3.1, RISE = 1.05
+export const TOP = 3.4, STEP = 3.1, RISE = 1.3
 /** How many terraces the hill has. A company gets as many as somebody needs steps, and keeps them while it is repaired. */
 export let RINGS = 7, WALL = 0, PLAIN = 0
-export function terraces(n: number) { RINGS = Math.min(7, Math.max(3, n)); WALL = TOP + RINGS * STEP + 1.6; PLAIN = WALL + 2.2 }
+export function terraces(n: number) { RINGS = Math.min(7, Math.max(3, n)); WALL = TOP + RINGS * STEP + 1.3; PLAIN = WALL + 2.4 }
 terraces(7)
 export const heightOf = (ring: number) => (RINGS + 1 - ring) * RISE
 /** More pieces than this cannot be told apart. The nearest to the top are drawn. */

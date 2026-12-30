@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { checkDirectory, DOMAIN, type Directory, type Permission } from '../core/design.ts'
 import { Realm, type Cause, type Edge } from '../core/engine.ts'
 import { read, write } from '../core/file.ts'
+import { commands } from '../core/powershell.ts'
 import { importHound } from '../core/import.ts'
 import { unzip } from '../core/zip.ts'
 import { live, type Move, type Odds, type Week } from '../core/live.ts'
@@ -13,7 +14,7 @@ const files = import.meta.glob('../examples/*.yaml', { query: '?raw', import: 'd
 const ORDER = ['halden-freight', 'small-office', 'forgotten-sign-in', 'groups-in-groups', 'web-certificate', 'admin-template', 'old-service']
 export const EXAMPLES = Object.entries(files).map(([k, text]) => ({ id: k.split('/').pop()!.replace('.yaml', ''), text, d: read(text) })).sort((a, b) => (ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99)
 
-export type Panel = 'thing' | 'repair' | 'add' | 'file' | 'examples' | null
+export type Panel = 'thing' | 'repair' | 'add' | 'file' | 'examples' | 'key' | null
 export interface State {
   d: Directory; realm: Realm; start: string; way: Edge[] | null; exposed: string[]
   chosen: string | null; hover: string | null; panel: Panel
@@ -26,6 +27,8 @@ export interface State {
   real: boolean; notes: string[]
   /** The Windows-like console that is open, and the exercise. */
   tool: Tool | null; task: string | null; hints: number; done: string[]
+  /** The changes made in the consoles, as commands. */
+  shell: string[]
   said: string | null; back: Directory[]; forward: Directory[]
 }
 const KEY = 'keywarren.last'
@@ -34,7 +37,7 @@ const first = () => { try { const t = localStorage.getItem(KEY); if (t) return r
 const startOf = (d: Directory, old?: string) => old && d.people.some(p => p.id === old && !p.disabled) ? old : d.start ?? d.people.find(p => !p.disabled)?.id ?? ''
 function look(d: Directory, start: string) { const realm = new Realm(d); return { d, realm, start, way: start ? realm.path(start) : null, exposed: exposed(realm) } }
 const d0 = first()
-export let state: State = { ...look(d0, startOf(d0)), chosen: null, hover: null, panel: null, step: null, week: null, at: 0, playing: false, speed: 1, seed: 2, moves: [], plan: null, now: null, later: null, thinking: true, real: false, notes: [], said: null, back: [], forward: [], tool: null, task: null, hints: 0, done: finished() }
+export let state: State = { ...look(d0, startOf(d0)), chosen: null, hover: null, panel: null, step: null, week: null, at: 0, playing: false, speed: 1, seed: 2, moves: [], plan: null, now: null, later: null, thinking: true, real: false, notes: [], said: null, back: [], forward: [], tool: null, task: null, hints: 0, done: finished(), shell: [] }
 const ears = new Set<() => void>()
 export const subscribe = (f: () => void) => { ears.add(f); return () => { ears.delete(f) } }
 export function set(x: Partial<State>) { state = { ...state, ...x }; for (const f of ears) f() }
@@ -62,17 +65,19 @@ export function realmNow(s = state): Realm {
 }
 export const act = {
   /** Leaves a real company. It must not come back through undo, because then it would be saved in this browser. */
-  forget: () => { if (state.real) { const x = EXAMPLES[0]!.d; set({ ...look(x, startOf(x)), back: [], forward: [] }) } set({ real: false, notes: [] }) },
+  forget: () => { if (state.real) { const x = EXAMPLES[0]!.d; set({ ...look(x, startOf(x)), back: [], forward: [], shell: [] }) } set({ real: false, notes: [] }) },
   tool: (tool: Tool | null) => { if (state.week) act.leave(); set({ tool, panel: null, chosen: null, step: null }) },
   exercise: (id: string | null) => {
     const e = EXERCISES.find(x => x.id === id); set({ task: null, hints: 0, said: null }); if (!e) return
     act.open(e.file); if (e.answer) set({ seed: e.answer.seed }); set({ task: e.id, tool: e.tool })
   },
   current: () => state.d,
+  ran: (...lines: string[]) => set({ shell: [...state.shell, ...lines] }),
+  clearShell: () => set({ shell: [] }),
   hint: () => set({ hints: state.hints + 1 }),
   reseed: () => set({ seed: state.seed + 1 }),
   finish: (id: string) => { if (state.done.includes(id)) return; const done = [...state.done, id]; set({ done }); try { localStorage.setItem('keywarren.done', JSON.stringify(done)) } catch { /* private window */ } },
-  open: (id: string) => { act.forget(); const x = EXAMPLES.find(e => e.id === id)!; put(x.d, { start: x.d.start!, back: [...state.back, state.d], forward: [], chosen: null, panel: null }); act.begin(x.d.start!) },
+  open: (id: string) => { act.forget(); const x = EXAMPLES.find(e => e.id === id)!; put(x.d, { start: x.d.start!, back: [...state.back, state.d], forward: [], chosen: null, panel: null, shell: [] }); act.begin(x.d.start!) },
   load: (text: string) => { const d = read(text); put(d, { back: [...state.back, state.d], forward: [], panel: null, chosen: null }) },
   /** Files from BloodHound's collector, or one of our own. Nothing leaves the browser. */
   files: async (list: File[]) => {
@@ -86,7 +91,7 @@ export const act = {
   panel: (p: Panel) => set({ panel: state.panel === p ? null : p, ...(p !== 'thing' && { chosen: null }) }),
   hover: (id: string | null) => { if (id !== state.hover) set({ hover: id }) },
   step: (n: number | null) => set({ step: n }),
-  change: (d: Directory, said?: string) => { put(checkDirectory(JSON.parse(JSON.stringify(d))), { back: [...state.back.slice(-60), state.d], forward: [] }); if (said) say(said) },
+  change: (d: Directory, said?: string) => { put(checkDirectory(JSON.parse(JSON.stringify(d))), { back: [...state.back.slice(-60), state.d], forward: [], ...(state.tool && { shell: [...state.shell, ...commands(state.d, d)].slice(-200) }) }); if (said) say(said) },
   /** Takes something away: for good, or from this minute on while a week is played. */
   fix: (f: Fix) => {
     if (state.week) {

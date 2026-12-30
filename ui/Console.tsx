@@ -1,54 +1,57 @@
 /** Consoles that look and work like the ones in Windows Server, so that what is learned here is found again there. */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as A from '../core/admin.ts'
 import { ADMIN_TEMPLATE, BUILT_IN, DOMAIN, type Directory, type Kind } from '../core/design.ts'
 import { Realm, type Thing } from '../core/engine.ts'
 import { live, clock } from '../core/live.ts'
 import { exposed } from '../core/repair.ts'
 import { EXERCISES, type Tool } from '../core/tasks.ts'
+import { inBuiltin, resetLine } from '../core/powershell.ts'
+import { Desktop, Drop, PROGRAMS, ServerManager, TitleBar } from './Desktop.tsx'
 import { Properties } from './Properties.tsx'
-import { Dialog, List, Menu, Menus, Message, Pic, Picker, short, Tree, TYPE, type Item, type Node, type Row } from './Windows.tsx'
+import { Dialog, List, Menu, Menus, Message, Pic, Picker, short, Tree, TYPE, typeOf, type Item, type Node, type Row } from './Windows.tsx'
 import { Icon } from './Side.tsx'
-import { act, useState_ } from './store.ts'
+import { act, state, useState_ } from './store.ts'
 
 export type Win = { k: 'props'; id: string; tab?: string } | { k: 'new'; list: 'people' | 'groups' | 'computers' | 'units' | 'policies'; unit?: string } | { k: 'delegate'; unit: string } | { k: 'move'; id: string } | { k: 'reset'; id: string } | { k: 'join'; id: string } | { k: 'find' }
-  | { k: 'say'; title: string; text: string; yes?: () => void } | { k: 'pick'; title: string; kinds: Kind[]; done: (id: string) => void }
+  | { k: 'about'; tool: Tool } | { k: 'say'; title: string; text: string; yes?: () => void } | { k: 'pick'; title: string; kinds: Kind[]; done: (id: string) => void }
+const About = createContext<() => void>(() => {})
 export const WHO: Kind[] = ['person', 'service', 'group', 'computer']
-const TOOLS: [Tool, string, string][] = [['users', 'Active Directory Users and Computers', 'domain'], ['computer', 'Computer Management', 'computer'], ['policy', 'Group Policy Management', 'policy'], ['templates', 'Certificate Templates', 'template'], ['events', 'Event Viewer', 'log']]
 const change = (d: Directory, said?: string) => act.change(d, said)
 
 export function Console() {
   const s = useState_(), [menu, setMenu] = useState<{ at: { x: number; y: number }; items: Item[] } | null>(null), [win, setWin] = useState<Win | null>(null), [comp, setComp] = useState('')
   useEffect(() => { if (s.chosen) { setWin({ k: 'props', id: s.chosen }); act.choose(null) } }, [s.chosen])
   useEffect(() => { setWin(null); setMenu(null) }, [s.task, s.tool])
-  const manage = (id: string) => { setComp(id); act.tool('computer') }, name = TOOLS.find(t => t[0] === s.tool)![1]
-  return <Menus.Provider value={(at, items) => setMenu({ at, items })}><section className="mmc" aria-label={name}>
-    <div className="tools" role="tablist" aria-label="Tools">{TOOLS.map(([k, n, i]) => <button key={k} role="tab" aria-selected={s.tool === k} title={n} onClick={() => act.tool(k)}><Pic n={i} /><span>{k === 'users' ? 'Users and Computers' : n}</span></button>)}</div>
+  const manage = (id: string) => { setComp(id); act.tool('computer') }, about = () => { const p = PROGRAMS.find(x => x.tool === state.tool)!; setWin({ k: 'about', tool: p.tool }) }
+  return <Menus.Provider value={(at, items) => setMenu({ at, items })}><About.Provider value={about}><Desktop>
+    {s.tool === 'server' && <ServerManager manage={manage} about={about} />}
     {s.tool === 'users' && <Users key={s.d.domain} open={setWin} manage={manage} />}
     {s.tool === 'computer' && <Manage key={s.d.domain} start={comp} open={setWin} />}
     {s.tool === 'policy' && <Policies key={s.d.domain} open={setWin} />}
     {s.tool === 'templates' && <Templates open={setWin} />}
     {s.tool === 'events' && <Events key={`${s.d.domain}${s.seed}`} />}
-  </section>
+  </Desktop></About.Provider>
     {win && <Window win={win} close={() => setWin(null)} go={setWin} />}
     {menu && <Menu {...menu} close={() => setMenu(null)} />}
   </Menus.Provider>
 }
 /** Title, menus and buttons, a tree on the left, a list on the right. */
-function Frame({ title, icon, action, view, bar, tree, children, foot }: { title: string; icon: string; action: Item[]; view?: Item[]; bar?: ReactNode; tree: ReactNode; children: ReactNode; foot: string }) {
-  return <><div className="mtitle"><Pic n={icon} />{title}</div>
-    <div className="mbar"><Drop name="Action" items={action} />{view && <Drop name="View" items={view} />}{bar && <span className="mtools">{bar}</span>}</div>
-    <div className="panes"><div className="left">{tree}</div><div className="right">{children}</div></div><div className="mfoot">{foot}</div></>
+function Frame({ title, icon, action, view, bar, nav, tree, children, foot }: { nav?: ReactNode; title: string; icon: string; action: Item[]; view?: Item[]; bar?: ReactNode; tree: ReactNode; children: ReactNode; foot: string }) {
+  const about = useContext(About), [side, setSide] = useState(true), [wide, setWide] = useState(250), from = useRef<[number, number] | null>(null)
+  return <><TitleBar icon={icon} title={title} />
+    <div className="mbar"><Drop name="File" items={[{ text: 'Exit', run: () => act.tool('desktop') }]} /><Drop name="Action" items={action} /><Drop name="View" items={[...(view ?? []), { text: 'Console Tree', tick: side, run: () => setSide(!side) }]} /><Drop name="Help" items={[{ text: 'About this console', run: about }]} /></div>
+    <div className="mbar two">{nav}<Btn n="tree" t="Show or hide the console tree" on={() => setSide(!side)} />{bar}<Btn n="help" t="About this console" on={about} /></div>
+    <div className="panes">{side && <><div className="left" style={{ width: wide }}>{tree}</div><div className="split" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); from.current = [e.clientX, wide] }} onPointerMove={e => { if (from.current) setWide(Math.min(480, Math.max(130, from.current[1] + e.clientX - from.current[0]))) }} onPointerUp={() => { from.current = null }} /></>}<div className="right">{children}</div></div><div className="mfoot">{foot}</div></>
 }
-function Drop({ name, items }: { name: string; items: Item[] }) { return <Menus.Consumer>{show => <button className="mb" aria-haspopup="menu" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); show({ x: r.x, y: r.bottom + 1 }, items) }}>{name}</button>}</Menus.Consumer> }
 const Btn = ({ n, t, on, off }: { n: string; t: string; on: () => void; off?: boolean }) => <button className="mi-b" title={t} aria-label={t} disabled={off} onClick={on}><Pic n={n} /></button>
 
 const inside = (d: Directory, r: Realm, node: string): Thing[] => {
-  const all = [...r.things.values()], low = ['administrators', 'account-operators', 'backup-operators', 'server-operators', 'print-operators'], built = (id: string) => BUILT_IN.some(b => b.id === id), unit = (t: Thing) => t.unit
-  if (node === '@builtin') return all.filter(t => low.includes(t.id))
+  const all = [...r.things.values()], built = (id: string) => BUILT_IN.some(b => b.id === id), unit = (t: Thing) => t.unit
+  if (node === '@builtin') return all.filter(t => inBuiltin(t.id))
   if (node === '@dcs') return all.filter(t => t.computer?.role === 'controller' && !unit(t))
   if (node === '@computers') return all.filter(t => t.kind === 'computer' && t.computer?.role !== 'controller' && !unit(t))
-  if (node === '@users') return all.filter(t => (t.kind === 'person' || t.kind === 'service' || t.kind === 'group') && !unit(t) && !(built(t.id) && low.includes(t.id)))
+  if (node === '@users') return all.filter(t => (t.kind === 'person' || t.kind === 'service' || t.kind === 'group') && !unit(t) && !(built(t.id) && inBuiltin(t.id)))
   if (node === '@system') return [r.get(ADMIN_TEMPLATE)]
   return all.filter(t => t.unit === node)
 }
@@ -56,17 +59,18 @@ const units = (d: Directory, at?: string): Node[] => d.units.filter(u => (u.path
 const iconOf = (t: Thing) => t.kind
 
 function Users({ open, manage }: { open: (w: Win) => void; manage: (id: string) => void }) {
-  const s = useState_(), { d, realm: r } = s, [adv, setAdv] = useState(advanced), [at, setAt] = useState<string>(() => d.units[0]?.path ?? '@users'), [row, setRow] = useState<string | null>(null)
+  const s = useState_(), { d, realm: r } = s, [adv, setAdv] = useState(advanced), [at, setAt] = useState<string>(() => d.units[0]?.path ?? '@users'), [row, setRow] = useState<string | null>(null), [been, setBeen] = useState<{ l: string[]; i: number }>(() => ({ l: [d.units[0]?.path ?? '@users'], i: 0 }))
   const boxes: Node[] = [{ id: '@builtin', name: 'Builtin', icon: 'container' }, { id: '@computers', name: 'Computers', icon: 'container' }, { id: '@dcs', name: 'Domain Controllers', icon: 'unit' }, ...(adv ? [{ id: '@system', name: 'System', icon: 'container' }] : []), { id: '@users', name: 'Users', icon: 'container' }]
-  const top: Node = { id: DOMAIN, name: d.domain, icon: 'domain', kids: [...boxes, ...units(d)].sort((a, b) => a.name.localeCompare(b.name)) }, here = at === DOMAIN || at.startsWith('@') || r.things.has(at) ? at : DOMAIN, unit = here !== DOMAIN && !here.startsWith('@') ? here : undefined
-  const list = here === DOMAIN ? [] : inside(d, r, here).sort((a, b) => a.name.localeCompare(b.name)), chosen = row && (r.things.has(row) || row.startsWith('@')) ? row : null
-  const go = (id: string) => { setAt(id); setRow(null) }, props = (id: string) => open({ k: 'props', id })
+  const ROOT = '@root', top: Node = { id: DOMAIN, name: d.domain, icon: 'domain', kids: [...boxes, ...units(d)].sort((a, b) => a.name.localeCompare(b.name)) }, here = at === DOMAIN || at === ROOT || at.startsWith('@') || r.things.has(at) ? at : DOMAIN, unit = here !== DOMAIN && !here.startsWith('@') ? here : undefined
+  const list = here === DOMAIN || here === ROOT ? [] : inside(d, r, here).sort((a, b) => a.name.localeCompare(b.name)), chosen = row && (r.things.has(row) || row.startsWith('@')) ? row : null
+  const go = (id: string) => { setAt(id); setRow(null); if (id !== at) setBeen(b => ({ l: [...b.l.slice(0, b.i + 1), id].slice(-40), i: Math.min(b.i + 1, 39) })) }, step = (n: number) => { const id = been.l[been.i + n]; if (id) { setAt(id); setRow(null); setBeen({ ...been, i: been.i + n }) } }, props = (id: string) => open({ k: 'props', id })
   const make = (u?: string): Item[] => [{ text: 'Computer', run: () => open({ k: 'new', list: 'computers', unit: u }) }, { text: 'Group', run: () => open({ k: 'new', list: 'groups', unit: u }) }, { text: 'Organizational Unit', run: () => open({ k: 'new', list: 'units', unit: u }) }, { text: 'User', run: () => open({ k: 'new', list: 'people', unit: u }) }]
   const del = (id: string) => { const t = r.things.get(id); if (!t) return
     if (t.built || t.kind === 'computer' && t.computer?.role === 'controller') return open({ k: 'say', title: 'Active Directory Domain Services', text: `${t.name} is part of the domain itself and cannot be deleted.` })
     if (t.kind === 'unit' && !A.empty(d, id)) return open({ k: 'say', title: 'Active Directory Domain Services', text: `${t.name} still contains objects. Move or delete them first.` })
     open({ k: 'say', title: 'Active Directory Domain Services', text: `Are you sure you want to delete the ${t.kind === 'unit' ? 'organizational unit' : TYPE[t.kind].split(' - ')[0]!.toLowerCase()} named '${t.name}'?`, yes: () => change(A.remove(d, id)) }) }
   const menuOf = (id: string): Item[] => {
+    if (id === ROOT) return [{ text: 'Find...', run: () => open({ k: 'find' }) }]
     if (id === DOMAIN) return [{ text: 'Find...', run: () => open({ k: 'find' }) }, { line: true, text: '' }, { text: 'New', sub: make() }, { line: true, text: '' }, { text: 'Properties', run: () => props(id) }]
     if (id.startsWith('@')) return id === '@users' || id === '@computers' ? [{ text: 'New', sub: make().filter(x => x.text !== 'Organizational Unit') }, { text: 'Find...', run: () => open({ k: 'find' }) }] : [{ text: 'Find...', run: () => open({ k: 'find' }) }]
     const t = r.things.get(id); if (!t) return []; const end: Item[] = [{ line: true, text: '' }, { text: 'Properties', bold: t.kind !== 'unit', run: () => props(id) }], cut: Item[] = [{ text: 'Move...', off: t.built, run: () => open({ k: 'move', id }) }, { text: 'Delete', run: () => del(id) }]
@@ -76,14 +80,17 @@ function Users({ open, manage }: { open: (w: Win) => void; manage: (id: string) 
     if (t.kind === 'group') return [{ text: 'Add to a group...', run: () => open({ k: 'join', id }) }, { line: true, text: '' }, ...cut, ...end]
     return end.slice(1)
   }
-  const deep = (id: string) => { const t = r.things.get(id); if (id.startsWith('@') || t?.kind === 'unit') go(id); else props(id) }
-  const rows: Row[] = here === DOMAIN ? top.kids!.map(k => ({ id: k.id, icon: k.icon, cells: [k.name, k.icon === 'unit' ? 'Organizational Unit' : k.id === '@builtin' ? 'builtinDomain' : 'Container', k.id === '@users' ? 'Default container for upgraded user accounts' : k.id === '@computers' ? 'Default container for upgraded computer accounts' : k.id === '@dcs' ? 'Default container for domain controllers' : r.things.get(k.id)?.note ?? ''] }))
-    : list.map(t => ({ id: t.id, icon: iconOf(t), off: t.person?.disabled, cells: [t.name, TYPE[t.kind], t.note ?? ''] }))
+  const drop = (what: string, into: string) => { const t = r.things.get(what), std = t?.kind === 'computer' ? '@computers' : '@users'; if (!t || !['person', 'service', 'group', 'computer'].includes(t.kind)) return
+    if (t.built || t.computer?.role === 'controller' || !(into === std || d.units.some(u => u.path === into))) return open({ k: 'say', title: 'Active Directory Domain Services', text: `${t.name} cannot be moved there.` }); const to = into === std ? undefined : into; if (to === t.unit) return
+    open({ k: 'say', title: 'Active Directory Domain Services', text: `Move ${t.name} to ${to ?? into.slice(1)}? In its new place it gets other policies, and other people may change it.`, yes: () => change(A.move(d, what, to)) }) }
+  const deep = (id: string) => { const t = r.things.get(id); if (id.startsWith('@') || id === DOMAIN || t?.kind === 'unit') go(id); else props(id) }
+  const rows: Row[] = here === ROOT ? [{ id: DOMAIN, icon: 'domain', cells: [d.domain, 'Domain', ''] }] : here === DOMAIN ? top.kids!.map(k => ({ id: k.id, icon: k.icon, cells: [k.name, k.icon === 'unit' ? 'Organizational Unit' : k.id === '@builtin' ? 'builtinDomain' : 'Container', k.id === '@users' ? 'Default container for upgraded user accounts' : k.id === '@computers' ? 'Default container for upgraded computer accounts' : k.id === '@dcs' ? 'Default container for domain controllers' : r.things.get(k.id)?.note ?? ''] }))
+    : list.map(t => ({ id: t.id, icon: iconOf(t), off: t.person?.disabled, cells: [t.name, typeOf(t), t.note ?? ''] }))
   const target = chosen ?? here
-  return <Frame title="Active Directory Users and Computers" icon="domain" foot={here === DOMAIN ? `${rows.length} containers` : `${rows.length} ${rows.length === 1 ? 'object' : 'objects'}`}
+  return <Frame title="Active Directory Users and Computers" icon="domain" nav={<><Btn n="back" t="Back" off={!been.i} on={() => step(-1)} /><Btn n="next" t="Forward" off={been.i >= been.l.length - 1} on={() => step(1)} /></>} foot={here === ROOT ? '1 domain' : here === DOMAIN ? `${rows.length} containers` : `${rows.length} ${rows.length === 1 ? 'object' : 'objects'}`}
     action={menuOf(target)} view={[{ text: 'Advanced Features', tick: adv, run: () => { advanced = !adv; setAdv(!adv); if (at === '@system') go(DOMAIN) } }]}
-    bar={<><Btn n="up" t="Up one level" off={here === DOMAIN} on={() => go(unit?.includes('/') ? unit.slice(0, unit.lastIndexOf('/')) : DOMAIN)} /><Btn n="props" t="Properties" off={target.startsWith('@')} on={() => props(target)} /><Btn n="delete" t="Delete" off={target === DOMAIN || target.startsWith('@')} on={() => del(target)} /><i /><Btn n="person" t="Create a new user" on={() => open({ k: 'new', list: 'people', unit })} /><Btn n="group" t="Create a new group" on={() => open({ k: 'new', list: 'groups', unit })} /><Btn n="unit" t="Create a new organizational unit" on={() => open({ k: 'new', list: 'units', unit })} /><i /><Btn n="find" t="Find objects" on={() => open({ k: 'find' })} /></>}
-    tree={<Tree nodes={[top]} chosen={here} choose={go} menu={menuOf} />}><List label="Objects" cols={['Name', 'Type', 'Description']} rows={rows} chosen={chosen} choose={id => { setRow(id); if (r.things.has(id)) act.hover(id) }} open={deep} menu={menuOf} del={del} /></Frame>
+    bar={<><Btn n="up" t="Up one level" off={here === ROOT} on={() => go(here === DOMAIN ? ROOT : unit?.includes('/') ? unit.slice(0, unit.lastIndexOf('/')) : DOMAIN)} /><Btn n="props" t="Properties" off={target.startsWith('@')} on={() => props(target)} /><Btn n="delete" t="Delete" off={target === DOMAIN || target.startsWith('@')} on={() => del(target)} /><i /><Btn n="person" t="Create a new user" on={() => open({ k: 'new', list: 'people', unit })} /><Btn n="group" t="Create a new group" on={() => open({ k: 'new', list: 'groups', unit })} /><Btn n="unit" t="Create a new organizational unit" on={() => open({ k: 'new', list: 'units', unit })} /><i /><Btn n="find" t="Find objects" on={() => open({ k: 'find' })} /></>}
+    tree={<Tree nodes={[{ id: ROOT, name: `Active Directory Users and Computers [${d.computers.find(c => c.role === 'controller')?.name ?? d.domain}]`, icon: 'props', kids: [top] }]} chosen={here} choose={go} menu={menuOf} drop={drop} />}><List key={here} drag label="Objects" cols={['Name', 'Type', 'Description']} rows={rows} chosen={chosen} choose={id => { setRow(id); if (r.things.has(id)) act.hover(id) }} open={deep} menu={menuOf} del={del} /></Frame>
 }
 /** As in the real console: off at first, and it decides whether the Security tab is there. */
 let advanced = false
@@ -95,7 +102,7 @@ function Manage({ start, open }: { start: string; open: (w: Win) => void }) {
   const dc = c.role === 'controller', admins = [{ id: 'domain-admins', fixed: true }, ...(c.admins ?? []).filter(x => x !== 'domain-admins').map(id => ({ id, fixed: false }))], n = `${short(d)}\\`
   const add = () => open({ k: 'pick', title: 'Select Users, Computers, or Groups', kinds: WHO, done: x => change(A.put(d, c.id, 'admins', x)) })
   const menu = (id: string): Item[] => node === 'admins' ? [{ text: 'Add...', run: add }, { text: 'Remove', off: id === 'domain-admins', run: () => change(A.take(d, c.id, 'admins', id)) }, { line: true, text: '' }, { text: 'Properties', run: () => open({ k: 'props', id }) }] : [{ text: 'Sign off', bold: true, run: () => open({ k: 'say', title: 'Computer Management', text: `Sign ${r.name(id)} off from ${c.name}? Work that was not saved is lost.`, yes: () => change(A.take(d, c.id, 'signedIn', id), `${r.name(id)} is signed off from ${c.name}.`) }) }]
-  const list: Row[] = node === 'admins' ? admins.map(a => ({ id: a.id, icon: r.get(a.id).kind, faint: a.fixed, cells: [n + r.name(a.id), a.fixed ? 'Always there on a computer of the domain' : TYPE[r.get(a.id).kind]] })) : (c.signedIn ?? []).map(id => ({ id, icon: r.get(id).kind, cells: [n + r.name(id), r.token.get(id)?.has('domain-admins') ? 'Administrator of the domain' : 'User'] }))
+  const list: Row[] = node === 'admins' ? admins.map(a => ({ id: a.id, icon: r.get(a.id).kind, faint: a.fixed, cells: [n + r.name(a.id), a.fixed ? 'Always there on a computer of the domain' : typeOf(r.get(a.id))] })) : (c.signedIn ?? []).map(id => ({ id, icon: r.get(id).kind, cells: [n + r.name(id), r.token.get(id)?.has('domain-admins') ? 'Administrator of the domain' : 'User'] }))
   return <Frame title={`Computer Management (${c.name})`} icon="computer" foot={`${list.length} ${list.length === 1 ? 'entry' : 'entries'}`} action={[...(node === 'admins' && !dc ? [{ text: 'Add to Group...', run: add }] : []), ...(row && list.some(x => x.id === row) ? menu(row).filter(x => x.text !== 'Add...') : []), ...(node === 'users' && !row ? [{ text: 'Choose a user first', off: true }] : [])]}
     bar={<label className="conn">Connected to <select value={c.id} onChange={e => { setPick(e.target.value); setRow(null) }}>{[...d.computers].sort((a, b) => a.name.localeCompare(b.name)).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
     tree={<Tree chosen={node} choose={x => { if (x === 'users' || x === 'admins') { setNode(x); setRow(null) } }} nodes={[{ id: 'top', name: `Computer Management (${c.name})`, icon: 'computer', kids: [{ id: 'users', name: 'Signed-in users', icon: 'person' }, { id: 'local', name: 'Local Users and Groups', icon: 'container', kids: [{ id: 'admins', name: 'Administrators', icon: 'group' }] }] }]} />}>
@@ -152,6 +159,8 @@ function Events() {
 function Window({ win: w, close, go }: { win: Win; close: () => void; go: (w: Win | null) => void }) {
   const { d, realm: r } = useState_()
   if (w.k === 'say') return <Message title={w.title} text={w.text} yes={w.yes} close={close} />
+  if (w.k === 'about') { const p = PROGRAMS.find(x => x.tool === w.tool)!; return <Dialog title={`About ${p.name}`} icon={p.icon} close={close} foot={<button className="wb def" data-first onClick={close}>OK</button>}><p className="msg">{p.does}</p><div className="field"><span>To open the real one:</span><output>Press Windows + R, then type <kbd>{p.run}</kbd></output></div><p className="where">This is a model for practice, drawn for Keywarren. It is not Microsoft's software and reaches no real server.</p></Dialog> }
+  if (w.k === 'new' && w.list === 'people') return <NewUser unit={w.unit} close={close} />
   if (w.k === 'pick') return <Picker d={d} kinds={w.kinds} title={w.title} close={close} done={w.done} />
   if (w.k === 'find') return <Find close={close} open={id => go({ k: 'props', id })} />
   if (w.k === 'new') return <New {...w} close={close} />
@@ -162,14 +171,21 @@ function Window({ win: w, close, go }: { win: Win; close: () => void; go: (w: Wi
   if (w.k === 'reset') return <Reset id={w.id} close={close} go={go} />
   return <Picker d={d} kinds={['group']} title="Select Groups" close={close} done={g => go(A.loops(r, w.id, g) ? { k: 'say', title: 'Active Directory Domain Services', text: `${r.name(w.id)} cannot be added: ${r.name(g)} is already inside it.` } : (change(A.join(d, w.id, g)), { k: 'say', title: 'Active Directory Domain Services', text: 'The Add to Group operation was successfully completed.' }))} />
 }
+/** Two pages, as in the real one: who it is, then the first password. */
+function NewUser({ unit, close }: { unit?: string; close: () => void }) {
+  const { d } = useState_(), [page, setPage] = useState(0), [first, setFirst] = useState(''), [last, setLast] = useState(''), [full, setFull] = useState<string | null>(null), [a, setA] = useState(''), [b, setB] = useState(''), [must, setMust] = useState(true), [off, setOff] = useState(false), [bad, setBad] = useState('')
+  const name = (full ?? `${first} ${last}`).trim(), id = A.newId(d, name), next = () => { if (!page) { if (name) setPage(1); return } if (a !== b) return setBad('The passwords do not match. Type them again.'); if (a.length < 12) return setBad('The password does not meet the password policy: at least 12 characters.'); close(); let n = A.create(d, 'people', { id, name, unit }); if (off) n = A.change(n, id, { disabled: true }); change(n, `${name} was created.`) }
+  return <Dialog title="New Object - User" icon="person" close={close} foot={<><button className="wb" disabled={!page} onClick={() => setPage(0)}>&lt; Back</button><button className="wb def" disabled={!name} onClick={next}>{page ? 'Finish' : 'Next >'}</button><button className="wb" onClick={close}>Cancel</button></>}><form key={page} onSubmit={e => { e.preventDefault(); next() }}><p className="cap"><Pic n="person" /> Create in: {d.domain}/{unit ?? 'Users'}</p>
+    {!page ? <><label className="field"><span>First name:</span><input data-first autoFocus value={first} onChange={e => setFirst(e.target.value)} /></label><label className="field"><span>Last name:</span><input value={last} onChange={e => setLast(e.target.value)} /></label><label className="field"><span>Full name:</span><input value={full ?? `${first} ${last}`.trim()} onChange={e => setFull(e.target.value)} /></label><div className="field"><span>User logon name:</span><output>{name ? `${id}@${d.domain}` : ''}</output></div></>
+      : <><label className="field"><span>Password:</span><input data-first autoFocus type="password" autoComplete="off" value={a} onChange={e => { setA(e.target.value); setBad('') }} /></label><label className="field"><span>Confirm password:</span><input type="password" autoComplete="off" value={b} onChange={e => { setB(e.target.value); setBad('') }} /></label><label className="chk"><input type="checkbox" checked={must} onChange={e => setMust(e.target.checked)} />User must change password at next logon</label><label className="chk"><input type="checkbox" checked={off} onChange={e => setOff(e.target.checked)} />Account is disabled</label>{bad && <p className="err" role="alert">{bad}</p>}<p className="where">Practice only: type anything with 12 characters. It is not kept, so never use a real password.</p></>}<button hidden /></form></Dialog>
+}
 function New({ list, unit, close }: { list: 'people' | 'groups' | 'computers' | 'units' | 'policies'; unit?: string; close: () => void }) {
   const { d } = useState_(), [name, setName] = useState(''), [role, setRole] = useState<'workstation' | 'server'>('workstation'), label = { people: 'User', groups: 'Group', computers: 'Computer', units: 'Organizational Unit', policies: 'GPO' }[list], id = A.newId(d, name), taken = list === 'units' && d.units.some(u => u.path.toLowerCase() === (unit ? `${unit}/${name.trim()}` : name.trim()).toLowerCase()), slash = list === 'units' && name.includes('/')
   const make = () => { const n = name.trim(); if (!n || taken || slash) return; close(); change(list === 'units' ? A.createUnit(d, n, unit) : list === 'policies' ? A.createPolicy(d, n) : A.create(d, list, { id, name: n, unit, ...(list === 'computers' && role === 'server' && { role }) }), `${n} was created.`) }
   return <Dialog title={list === 'policies' ? 'New GPO' : `New Object - ${label}`} close={close} foot={<><button className="wb def" disabled={!name.trim() || taken || slash} onClick={make}>OK</button><button className="wb" onClick={close}>Cancel</button></>}><form onSubmit={e => { e.preventDefault(); make() }}>
     {list !== 'policies' && <p className="cap"><Pic n={{ people: 'person', groups: 'group', computers: 'computer', units: 'unit' }[list]} /> Create in: {d.domain}/{unit ?? (list === 'computers' ? 'Computers' : list === 'units' ? '' : 'Users')}</p>}
     <label className="field"><span>{list === 'people' ? 'Full name:' : list === 'groups' ? 'Group name:' : list === 'computers' ? 'Computer name:' : 'Name:'}</span><input data-first value={name} onChange={e => setName(e.target.value)} /></label>
-    {list === 'people' && <label className="field"><span>User logon name:</span><output>{name.trim() ? `${id}@${d.domain}` : ''}</output></label>}
-    {list === 'groups' && <p className="cap">Group scope: Global. Group type: Security.</p>}
+    {list === 'groups' && <div className="halves"><fieldset><legend>Group scope</legend>{['Domain local', 'Global', 'Universal'].map(x => <label key={x} className="chk"><input type="radio" readOnly checked={x === 'Global'} disabled={x !== 'Global'} />{x}</label>)}</fieldset><fieldset><legend>Group type</legend>{['Security', 'Distribution'].map(x => <label key={x} className="chk"><input type="radio" readOnly checked={x === 'Security'} disabled={x !== 'Security'} />{x}</label>)}</fieldset></div>}
     {list === 'computers' && <label className="field"><span>Used as:</span><select value={role} onChange={e => setRole(e.target.value as 'server')}><option value="workstation">Workstation</option><option value="server">Server</option></select></label>}
     {(taken || slash) && <p className="err" role="alert">{taken ? 'That name is already in use here.' : 'A name cannot hold a slash.'}</p>}</form></Dialog>
 }
@@ -179,7 +195,7 @@ function Move({ id, close }: { id: string; close: () => void }) {
 }
 function Reset({ id, close, go }: { id: string; close: () => void; go: (w: Win) => void }) {
   const { d, realm: r } = useState_(), [a, setA] = useState(''), [b, setB] = useState(''), [must, setMust] = useState(true), [bad, setBad] = useState(''), t = r.get(id)
-  const ok = () => { if (a !== b) return setBad('The passwords do not match. Type them again.'); if (a.length < 12) return setBad('The password does not meet the password policy: at least 12 characters.'); if (t.person?.password === 'weak') change(A.change(d, id, { password: 'strong' })); go({ k: 'say', title: 'Active Directory Domain Services', text: `The password for ${t.name} has been changed.` }) }
+  const ok = () => { if (a !== b) return setBad('The passwords do not match. Type them again.'); if (a.length < 12) return setBad('The password does not meet the password policy: at least 12 characters.'); if (t.person?.password === 'weak') change(A.change(d, id, { password: 'strong' })); act.ran(...resetLine(id, must)); go({ k: 'say', title: 'Active Directory Domain Services', text: `The password for ${t.name} has been changed.` }) }
   return <Dialog title="Reset Password" close={close} foot={<><button className="wb def" onClick={ok}>OK</button><button className="wb" onClick={close}>Cancel</button></>}><form onSubmit={e => { e.preventDefault(); ok() }}><label className="field"><span>New password:</span><input data-first type="password" autoComplete="off" value={a} onChange={e => { setA(e.target.value); setBad('') }} /></label><label className="field"><span>Confirm password:</span><input type="password" autoComplete="off" value={b} onChange={e => { setB(e.target.value); setBad('') }} /></label><label className="chk"><input type="checkbox" checked={must} onChange={e => setMust(e.target.checked)} />User must change password at next logon</label><button hidden /></form>{bad && <p className="err" role="alert">{bad}</p>}<p className="where">Practice only: type anything. It is not kept, so never use a real password.</p></Dialog>
 }
 function Find({ close, open }: { close: () => void; open: (id: string) => void }) {
