@@ -49,6 +49,18 @@ const FILMS = {
     await v.click(piece('priya')); await v.until(calm); await v.click(piece('domain')); await v.rest(500); await v.click(button('Give somebody')); await v.js(`pick2('.give select','dana')`); await v.rest(500); await v.click(button('Give it'))
     await v.until(calm); await v.say('One right too many, and Dana walks straight to the top.'); await v.rest(2600)
   } },
+  'consoles': { before: v => v.js(`keywarren.act.exercise('delegate'); await wait(()=>!keywarren.state.thinking&&!scene.fly); await new Promise(r=>setTimeout(r,1500))`), async play(v) {
+    const top = "[...document.querySelectorAll('.dialog')].at(-1)", menu = t => button(t, "document.querySelector('.cmenu')"), node = `document.querySelector('[data-node=HR]')`
+    await v.say('The help desk needs one right in HR. It has all of them.'); await v.rest(900); await v.right(node); await v.click(menu('Delegate Control')); await v.click(button('Add...', top)); await v.type('Help desk'); await v.click(button('Check Names', top)); await v.click(button('OK', top)); await v.click(button('Next', top))
+    await v.say('First the right that the work needs.'); await v.click(`${top}.querySelectorAll('[type=checkbox]')[1]`); await v.click(button('Next', top)); await v.rest(700); await v.click(button('Finish', top))
+    await v.say('Then the old one goes.'); await v.click(button('View')); await v.click(menu('Advanced Features')); await v.right(node); await v.click(menu('Properties')); await v.click(button('Security', top)); await v.click(`[...document.querySelectorAll('.whol button')].find(x=>x.textContent.startsWith('Help'))`); await v.rest(600); await v.click(button('Advanced', `${top}.querySelector('.adv')`))
+    await v.click(`[...${top}.querySelectorAll('tbody tr')].find(x=>/Help/.test(x.textContent)&&/Full/.test(x.textContent))`); await v.rest(400); await v.click(button('Remove', top)); await v.click(button('OK', top)); await v.click(button('OK', top)); await v.say('Solved. On a real server it is done the same way.'); await v.rest(2400)
+  } },
+  'detective': { before: v => v.js(`keywarren.act.exercise('detective'); await wait(()=>!keywarren.state.thinking&&!scene.fly); await new Promise(r=>setTimeout(r,1500))`), async play(v) {
+    const row = t => `[...document.querySelectorAll('.events tbody tr')].find(x=>${t}.test(x.textContent))`
+    await v.say('The company fell on Tuesday. Which account came first?'); await v.rest(900); await v.click(row('/Hana/')); await v.rest(900); await v.say('Felix put somebody into a group. Is that usual?'); await v.click(row('/4728/')); await v.rest(1300)
+    await v.js(`pick2('.filter select','4672')`); await v.say('And who became administrator of the Scan station?'); await v.click(row('/Bilal/')); await v.rest(1500); await v.js(`pick2('.coach select','bilal')`); await v.rest(500); await v.click(button('Check', "document.querySelector('.coach')")); await v.say('Bilal packs boxes. That is where it began.'); await v.rest(2400)
+  } },
   'real': { before: async v => { await start('small-office')(v); const dir = join(root, 'target/collected'); mkdirSync(dir, { recursive: true }); execFileSync(process.execPath, ['--no-warnings', '--experimental-transform-types', join(root, 'scripts/collector.ts'), join(root, 'examples/halden-freight.yaml'), dir]); v.files = readdirSync(dir).map(f => join(dir, f)) }, async play(v) {
     await v.say('A real domain? Open what the BloodHound collector wrote.'); await v.click(nav('File')); await v.rest(1300); await v.give('input[type=file]', v.files)
     await v.until('keywarren.state.real'); await v.until(calm); await v.say('It is read in this browser, sent nowhere, and forgotten afterwards.'); await v.rest(1800); await v.click(nav('File')); await v.rest(1600)
@@ -87,6 +99,7 @@ try {
     click: async what => { await go(await middle(what)); await go(await middle(what)); await rest(80); await press(); await release(); await rest(120) },
     /** `thumb`: takes a slider by its handle, wherever that is now. */
     drag: async (a, b, thumb) => { await go(thumb ? await js(`const e=${a}, r=e.getBoundingClientRect(), p=(e.value-e.min)/(e.max-e.min); return [r.x+8+p*(r.width-16), r.y+r.height/2]`) : await middle(a)); await press(); await go(await middle(b)); await rest(250); await release(); await rest(150) },
+    right: async what => { await go(await middle(what)); await go(await middle(what)); await rest(80); const [x, y] = at; await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'right', buttons: 2, clickCount: 1 }); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'right', buttons: 0, clickCount: 1 }); await rest(350) },
     /** Puts files into a file field, as the open dialog would. */
     give: async (what, files) => { const doc = (await send('DOM.getDocument')).result.root.nodeId, { nodeId } = (await send('DOM.querySelector', { nodeId: doc, selector: what })).result; await send('DOM.setFileInputFiles', { nodeId, files }) },
     type: async t => { for (const c of t) { await send('Input.insertText', { text: c }); await rest(80) } },

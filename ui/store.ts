@@ -6,6 +6,7 @@ import { read, write } from '../core/file.ts'
 import { importHound } from '../core/import.ts'
 import { unzip } from '../core/zip.ts'
 import { live, type Move, type Odds, type Week } from '../core/live.ts'
+import { EXERCISES, solved, type Tool } from '../core/tasks.ts'
 import { apply, exposed, sayFix, type Fix, type Plan } from '../core/repair.ts'
 
 const files = import.meta.glob('../examples/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -23,14 +24,17 @@ export interface State {
   plan: Plan | null; now: Odds | null; later: Odds | null; thinking: boolean
   /** Read from a real company: never kept in this browser. */
   real: boolean; notes: string[]
+  /** The Windows-like console that is open, and the exercise. */
+  tool: Tool | null; task: string | null; hints: number; done: string[]
   said: string | null; back: Directory[]; forward: Directory[]
 }
 const KEY = 'keywarren.last'
+const finished = (): string[] => { try { const l = JSON.parse(localStorage.getItem('keywarren.done') ?? '[]'); return Array.isArray(l) ? l.filter(x => EXERCISES.some(e => e.id === x)) : [] } catch { return [] } }
 const first = () => { try { const t = localStorage.getItem(KEY); if (t) return read(t) } catch { /* an older file */ } return EXAMPLES[0]!.d }
 const startOf = (d: Directory, old?: string) => old && d.people.some(p => p.id === old && !p.disabled) ? old : d.start ?? d.people.find(p => !p.disabled)?.id ?? ''
 function look(d: Directory, start: string) { const realm = new Realm(d); return { d, realm, start, way: start ? realm.path(start) : null, exposed: exposed(realm) } }
 const d0 = first()
-export let state: State = { ...look(d0, startOf(d0)), chosen: null, hover: null, panel: null, step: null, week: null, at: 0, playing: false, speed: 1, seed: 2, moves: [], plan: null, now: null, later: null, thinking: true, real: false, notes: [], said: null, back: [], forward: [] }
+export let state: State = { ...look(d0, startOf(d0)), chosen: null, hover: null, panel: null, step: null, week: null, at: 0, playing: false, speed: 1, seed: 2, moves: [], plan: null, now: null, later: null, thinking: true, real: false, notes: [], said: null, back: [], forward: [], tool: null, task: null, hints: 0, done: finished() }
 const ears = new Set<() => void>()
 export const subscribe = (f: () => void) => { ears.add(f); return () => { ears.delete(f) } }
 export function set(x: Partial<State>) { state = { ...state, ...x }; for (const f of ears) f() }
@@ -46,6 +50,7 @@ function put(d: Directory, more: Partial<State> = {}) {
   const l = look(d, startOf(d, state.start)); set({ ...l, step: null, week: null, playing: false, moves: [], ...more })
   if (state.chosen && !l.realm.things.has(state.chosen)) set({ chosen: null, panel: null })
   if (!state.real) try { localStorage.setItem(KEY, write(d)) } catch { /* private window */ }
+  const task = EXERCISES.find(e => e.id === state.task); if (task && solved(task, d, l.realm)) act.finish(task.id)
   think()
 }
 /** The directory as it is at the minute that is on screen, with the repairs that were made during the week. */
@@ -56,11 +61,22 @@ export function realmNow(s = state): Realm {
   return seen.realm
 }
 export const act = {
-  open: (id: string) => { set({ real: false, notes: [] }); const x = EXAMPLES.find(e => e.id === id)!; put(x.d, { start: x.d.start!, back: [...state.back, state.d], forward: [], chosen: null, panel: null }); act.begin(x.d.start!) },
+  /** Leaves a real company. It must not come back through undo, because then it would be saved in this browser. */
+  forget: () => { if (state.real) { const x = EXAMPLES[0]!.d; set({ ...look(x, startOf(x)), back: [], forward: [] }) } set({ real: false, notes: [] }) },
+  tool: (tool: Tool | null) => { if (state.week) act.leave(); set({ tool, panel: null, chosen: null, step: null }) },
+  exercise: (id: string | null) => {
+    const e = EXERCISES.find(x => x.id === id); set({ task: null, hints: 0, said: null }); if (!e) return
+    act.open(e.file); if (e.answer) set({ seed: e.answer.seed }); set({ task: e.id, tool: e.tool })
+  },
+  current: () => state.d,
+  hint: () => set({ hints: state.hints + 1 }),
+  reseed: () => set({ seed: state.seed + 1 }),
+  finish: (id: string) => { if (state.done.includes(id)) return; const done = [...state.done, id]; set({ done }); try { localStorage.setItem('keywarren.done', JSON.stringify(done)) } catch { /* private window */ } },
+  open: (id: string) => { act.forget(); const x = EXAMPLES.find(e => e.id === id)!; put(x.d, { start: x.d.start!, back: [...state.back, state.d], forward: [], chosen: null, panel: null }); act.begin(x.d.start!) },
   load: (text: string) => { const d = read(text); put(d, { back: [...state.back, state.d], forward: [], panel: null, chosen: null }) },
   /** Files from BloodHound's collector, or one of our own. Nothing leaves the browser. */
   files: async (list: File[]) => {
-    const own = list.find(f => /\.ya?ml$/i.test(f.name)); if (own) { set({ real: false, notes: [] }); act.load(await own.text()); return }
+    const own = list.find(f => /\.ya?ml$/i.test(f.name)); if (own) { act.forget(); act.load(await own.text()); return }
     const parts: { name: string; text: string }[] = []; for (const f of list) if (/\.zip$/i.test(f.name)) parts.push(...await unzip(new Uint8Array(await f.arrayBuffer()))); else parts.push({ name: f.name, text: await f.text() })
     const { directory, notes } = importHound(parts), r = new Realm(directory), far = r.distances(), start = directory.people.filter(p => !p.disabled && far.has(p.id)).sort((a, b) => far.get(b.id)! - far.get(a.id)!)[0]?.id
     set({ real: true, notes }); put(directory, { back: [], forward: [], chosen: null }); if (start) act.begin(start); set({ panel: 'file' })

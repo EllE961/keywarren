@@ -11,7 +11,7 @@
 
 <img src="docs/assets/week.gif" width="100%" alt="An intruder with a stolen account climbs the hill of a freight company step by step, until the castle at the top changes colour">
 
-[Open it in the browser](https://elle961.github.io/keywarren/) &nbsp; [See the cases](#ten-cases-played-for-real) &nbsp; [For AI agents](AGENTS.md)
+[Open it in the browser](https://elle961.github.io/keywarren/) &nbsp; [Practise](#practise-as-an-administrator) &nbsp; [See the cases](#the-cases-played-for-real) &nbsp; [For AI agents](AGENTS.md)
 
 </div>
 
@@ -26,6 +26,8 @@ It is a model that runs in your browser. It contacts no network, attacks nothing
 
 ## Highlights
 
+- **Practise with the real consoles.** Users and Computers, Group Policy, Certificate Templates, Computer Management and the Event
+  Viewer, built after the ones in Windows Server, with twelve exercises.
 - **Distance is danger.** One look tells who is close to the top, and why.
 - **A week that is played.** People sign in and leave, an intruder waits for the right moment, alarms go off, defenders answer.
 - **Repairs that were tried.** The plan is the shortest one it can find that still lets everybody do the work you wrote down.
@@ -36,7 +38,35 @@ It is a model that runs in your browser. It contacts no network, attacks nothing
 - **Your own domain.** Opens the files of BloodHound's collector, in the browser.
 - **For people and for agents.** The hill, the terminal and the MCP server share one engine and give the same answers.
 
-## Ten cases, played for real
+## Practise as an administrator
+
+**Admin tools** opens consoles that look and work like the ones in Windows Server: the same tree, the same right-click menus, the
+same Properties windows with their tabs, and changes that count only after OK or Apply. The Security tab is hidden until Advanced
+Features is on, as it is there. What you learn here, you find again on a real server.
+
+<img src="docs/assets/consoles.gif" width="100%" alt="The Delegation of Control Wizard gives the help desk one right, and the old full control is removed in the Advanced Security Settings">
+
+Twelve exercises come as requests, the way an administrator gets them. Each is checked against the directory itself, so every way that
+works counts. Hints come one by one, only when you ask.
+
+| Console | Exercises |
+|---|---|
+| Active Directory Users and Computers | A new colleague, somebody leaves, a change of department, a group in the wrong group, only what the work needs, the right to copy everything, the right that comes back |
+| Computer Management | A forgotten sign-in |
+| Group Policy Management | A policy that reaches too far |
+| Certificate Templates | A certificate in any name |
+| Event Viewer | Who let them in? |
+| All of them | Everybody outside the wall |
+
+In the last-but-one you read the Security log of the week in which the company fell, with the real event numbers, and find the account
+where it began.
+
+<img src="docs/assets/detective.gif" width="100%" alt="The Security log is read backwards, filtered for special privileges, and leads to the account that was stolen">
+
+The consoles show what matters for who can take over what. They are drawn for this project and are not Microsoft's software: a real
+server has more settings, and small differences in wording between versions.
+
+## The cases, played for real
 
 These are recordings of the app, not animations. The companies are made up, and you find them under the name at the top left.
 
@@ -207,8 +237,8 @@ flowchart LR
 ```
 
 `core/` holds the engine and knows nothing about the screen. `ui/` draws, `cli/` talks. `pnpm check` runs the types and tests,
-`pnpm check:screen` uses the built app in a real Chrome, `pnpm record` makes the recordings above.
+`pnpm check:screen` uses the built app in a real Chrome and solves exercises there, `pnpm record` makes the recordings above.
 
 ## License
 
-[MIT](LICENSE). Not connected to BloodHound or Microsoft.
+[MIT](LICENSE). Not connected to BloodHound or Microsoft. Windows Server and Active Directory are names of Microsoft.

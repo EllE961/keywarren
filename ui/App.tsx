@@ -4,6 +4,7 @@ import { steps, type Edge } from '../core/engine.ts'
 import { clock, DAY, type Happening } from '../core/live.ts'
 import { sayFix } from '../core/repair.ts'
 import { WORDS } from '../core/words.ts'
+import { Console, Coach } from './Console.tsx'
 import { Scene } from './scene.ts'
 import { AddPanel, Examples, FilePanel, Icon, ThingPanel, Watching } from './Side.tsx'
 import { act, endOf, moment, realmNow, set, state, useState_ } from './store.ts'
@@ -16,29 +17,31 @@ export function App() {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input,textarea,select')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) act.redo(); else act.undo(); return }
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.ctrlKey || e.metaKey || e.altKey || state.tool) return
       if (e.key === 'Escape') { if (state.panel || state.chosen) set({ panel: null, chosen: null }); else if (state.week) act.leave(); else act.step(null) }
       if (e.key === ' ' && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); act.play() }
       if (e.key === 'f') scene?.view()
     }
     addEventListener('keydown', key); return () => removeEventListener('keydown', key)
   }, [])
-  return <div className={`app ${s.panel ? 'open' : ''}`}>
+  // the hill gets another place beside the consoles, and is looked at anew
+  useEffect(() => { const t = setTimeout(() => scene?.view(), 80); return () => clearTimeout(t) }, [!!s.tool, s.task])
+  return <div className={`app ${s.panel ? 'open' : ''} ${s.tool ? 'admin' : ''}`}>
     <div className="stage" ref={box} />
     <header>
       <button className="name" aria-expanded={s.panel === 'examples'} onClick={() => act.panel('examples')}><b>Keywarren</b><span>{s.d.name}</span><Icon n="down" /></button>
       <nav>
-        <button className="icon" title="Undo (Ctrl+Z)" disabled={!s.back.length} onClick={act.undo}><Icon n="undo" /></button><button className="icon" title="Redo (Ctrl+Shift+Z)" disabled={!s.forward.length} onClick={act.redo}><Icon n="redo" /></button>
-        <button className="icon fit" title="See everything (F)" onClick={() => scene?.view()}><Icon n="fit" /></button><i />
-        <button className="tool" aria-pressed={s.panel === 'add'} onClick={() => act.panel('add')}><Icon n="plus" />Add</button><button className="tool" aria-pressed={s.panel === 'file'} onClick={() => act.panel('file')}><Icon n="file" />File</button>
-        <button className="tool main" aria-pressed={s.panel === 'repair'} onClick={() => act.panel('repair')}><Icon n="shield" />Repair</button>
+        <button className="icon" title="Undo (Ctrl+Z)" disabled={!s.back.length} onClick={act.undo}><Icon n="undo" /></button><button className="icon redo" title="Redo (Ctrl+Shift+Z)" disabled={!s.forward.length} onClick={act.redo}><Icon n="redo" /></button>
+        {!s.tool && <button className="icon fit" title="See everything (F)" onClick={() => scene?.view()}><Icon n="fit" /></button>}<i />
+        <button className="tool" aria-pressed={!!s.tool} title="Practise with consoles like the ones in Windows Server" onClick={() => act.tool(s.tool ? null : 'users')}><Icon n="window" />{s.tool ? 'Back to the hill' : 'Admin tools'}</button>{!s.tool && <button className="tool" aria-pressed={s.panel === 'add'} onClick={() => act.panel('add')}><Icon n="plus" />Add</button>}<button className="tool" aria-pressed={s.panel === 'file'} onClick={() => act.panel('file')}><Icon n="file" />File</button>
+        {!s.tool && <button className="tool main" aria-pressed={s.panel === 'repair'} onClick={() => act.panel('repair')}><Icon n="shield" />Repair</button>}
       </nav>
     </header>
     {s.panel === 'examples' && <Examples />}
-    {!s.week && <Question />}
-    {s.panel === 'thing' && s.chosen && <ThingPanel id={s.chosen} look={() => scene?.view(s.chosen!)} />}
+    {s.tool ? <><Console /><Coach /></> : !s.week && <Question />}
+    {!s.tool && s.panel === 'thing' && s.chosen && <ThingPanel id={s.chosen} look={() => scene?.view(s.chosen!)} />}
     {s.panel === 'repair' && <Repair />}{s.panel === 'add' && <AddPanel />}{s.panel === 'file' && <FilePanel />}
-    {s.week ? <WeekBar /> : <Foot />}
+    {s.week ? <WeekBar /> : !s.tool && <Foot />}
     {s.said && <div className="said" role="status">{s.said}</div>}
   </div>
 }
